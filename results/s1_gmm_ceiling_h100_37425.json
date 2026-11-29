@@ -1,0 +1,116 @@
+{
+  "mbs2": {
+    "dense_bf16": {
+      "ms": 3.429,
+      "tflops": 541.0
+    },
+    "dense_fp8_te": {
+      "ms": 2.999,
+      "tflops": 618.7
+    },
+    "moe": {
+      "k2": {
+        "compiled_swiglu_gmm_bf16": {
+          "ms": 1.933,
+          "tflops": 239.9,
+          "rel_vs_dense": 0.564,
+          "est_save_54pct_mlp": 23.6
+        },
+        "fp8_scaled_gmm_only_est": {
+          "fwd_ms": 0.542,
+          "est_3x_ms": 1.626,
+          "fwd_tflops": 285.3,
+          "est_rel_vs_fp8_dense": 0.542,
+          "est_save_gemm_only_54pct_mlp": 24.7
+        }
+      },
+      "k3": {
+        "compiled_swiglu_gmm_bf16": {
+          "ms": 2.481,
+          "tflops": 280.4,
+          "rel_vs_dense": 0.724,
+          "est_save_54pct_mlp": 14.9
+        },
+        "fp8_scaled_gmm_only_est": {
+          "fwd_ms": 0.775,
+          "est_3x_ms": 2.324,
+          "fwd_tflops": 299.4,
+          "est_rel_vs_fp8_dense": 0.775,
+          "est_save_gemm_only_54pct_mlp": 12.2
+        }
+      },
+      "k4": {
+        "compiled_swiglu_gmm_bf16": {
+          "ms": 3.067,
+          "tflops": 302.5,
+          "rel_vs_dense": 0.894,
+          "est_save_54pct_mlp": 5.7
+        },
+        "fp8_scaled_gmm_only_est": {
+          "fwd_ms": 0.412,
+          "est_3x_ms": 1.236,
+          "fwd_tflops": 750.4,
+          "est_rel_vs_fp8_dense": 0.412,
+          "est_save_gemm_only_54pct_mlp": 31.8
+        }
+      }
+    }
+  },
+  "mbs4": {
+    "dense_bf16": {
+      "ms": 6.885,
+      "tflops": 539.0
+    },
+    "dense_fp8_te": {
+      "ms": 5.766,
+      "tflops": 643.6
+    },
+    "moe": {
+      "k2": {
+        "compiled_swiglu_gmm_bf16": {
+          "ms": 3.253,
+          "tflops": 285.1,
+          "rel_vs_dense": 0.473,
+          "est_save_54pct_mlp": 28.5
+        },
+        "fp8_scaled_gmm_only_est": {
+          "fwd_ms": 0.425,
+          "est_3x_ms": 1.274,
+          "fwd_tflops": 728.3,
+          "est_rel_vs_fp8_dense": 0.221,
+          "est_save_gemm_only_54pct_mlp": 42.1
+        }
+      },
+      "k3": {
+        "compiled_swiglu_gmm_bf16": {
+          "ms": 4.482,
+          "tflops": 310.5,
+          "rel_vs_dense": 0.651,
+          "est_save_54pct_mlp": 18.9
+        },
+        "fp8_scaled_gmm_only_est": {
+          "fwd_ms": 0.6,
+          "est_3x_ms": 1.8,
+          "fwd_tflops": 773.0,
+          "est_rel_vs_fp8_dense": 0.312,
+          "est_save_gemm_only_54pct_mlp": 37.2
+        }
+      },
+      "k4": {
+        "compiled_swiglu_gmm_bf16": {
+          "ms": 5.622,
+          "tflops": 330.0,
+          "rel_vs_dense": 0.817,
+          "est_save_54pct_mlp": 9.9
+        },
+        "fp8_scaled_gmm_only_est": {
+          "fwd_ms": 0.757,
+          "est_3x_ms": 2.271,
+          "fwd_tflops": 817.0,
+          "est_rel_vs_fp8_dense": 0.394,
+          "est_save_gemm_only_54pct_mlp": 32.8
+        }
+      }
+    }
+  }
+}

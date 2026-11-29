@@ -1,0 +1,176 @@
+[
+  {
+    "case": "dense_bf16",
+    "precision": "bf16",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 1.41,
+    "med_iter_ms": 1734.8,
+    "med_tflops_gpu": 443.3,
+    "last_loss": 9.4504,
+    "max_alloc_gb": 39.42,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 104.1,
+      "batch-generator": 12.6,
+      "forward-compute": 546.3,
+      "backward-compute": 1074.6
+    }
+  },
+  {
+    "case": "moe_16x768_k2_bf16",
+    "precision": "bf16",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 2.47,
+    "med_iter_ms": 2610.0,
+    "med_tflops_gpu": 175.2,
+    "last_loss": 9.0237,
+    "max_alloc_gb": 45.34,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 319.2,
+      "batch-generator": 12.4,
+      "forward-compute": 1129.5,
+      "backward-compute": 1135.8
+    }
+  },
+  {
+    "case": "moe_16x768_k3_bf16",
+    "precision": "bf16",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 2.47,
+    "med_iter_ms": 2596.1,
+    "med_tflops_gpu": 196.1,
+    "last_loss": 8.6845,
+    "max_alloc_gb": 47.2,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 317.3,
+      "batch-generator": 11.3,
+      "forward-compute": 1117.7,
+      "backward-compute": 1135.6
+    }
+  },
+  {
+    "case": "moe_16x768_k4_bf16",
+    "precision": "bf16",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 2.47,
+    "med_iter_ms": 2607.0,
+    "med_tflops_gpu": 215.3,
+    "last_loss": 8.5729,
+    "max_alloc_gb": 49.07,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 323.3,
+      "batch-generator": 11.4,
+      "forward-compute": 1123.5,
+      "backward-compute": 1143.8
+    }
+  },
+  {
+    "case": "dense_fp8",
+    "precision": "fp8",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 1.41,
+    "med_iter_ms": 1759.2,
+    "med_tflops_gpu": 437.1,
+    "last_loss": 9.4668,
+    "max_alloc_gb": 39.94,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 104.1,
+      "batch-generator": 13.4,
+      "forward-compute": 673.0,
+      "backward-compute": 966.9
+    }
+  },
+  {
+    "case": "moe_16x768_k2_fp8",
+    "precision": "fp8",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 2.47,
+    "med_iter_ms": 3132.4,
+    "med_tflops_gpu": 146.0,
+    "last_loss": 9.2337,
+    "max_alloc_gb": 48.67,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 319.0,
+      "batch-generator": 13.3,
+      "forward-compute": 1430.6,
+      "backward-compute": 1355.3
+    }
+  },
+  {
+    "case": "moe_16x768_k3_fp8",
+    "precision": "fp8",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 2.47,
+    "med_iter_ms": 3194.5,
+    "med_tflops_gpu": 159.4,
+    "last_loss": 9.4743,
+    "max_alloc_gb": 49.87,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 332.6,
+      "batch-generator": 13.6,
+      "forward-compute": 1443.9,
+      "backward-compute": 1410.9
+    }
+  },
+  {
+    "case": "moe_16x768_k4_fp8",
+    "precision": "fp8",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 2.47,
+    "med_iter_ms": 3121.4,
+    "med_tflops_gpu": 179.8,
+    "last_loss": 9.3388,
+    "max_alloc_gb": 51.19,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 315.6,
+      "batch-generator": 14.0,
+      "forward-compute": 1424.6,
+      "backward-compute": 1347.8
+    }
+  },
+  {
+    "case": "moe_16x768_k2_bf16_adamw",
+    "precision": "bf16",
+    "exit_code": 1,
+    "n_iters": 0,
+    "block_params_B": null,
+    "med_iter_ms": null,
+    "med_tflops_gpu": null,
+    "last_loss": null,
+    "max_alloc_gb": null,
+    "timers_ms": {}
+  },
+  {
+    "case": "moe_16x768_k2_bf16_natural",
+    "precision": "bf16",
+    "exit_code": 0,
+    "n_iters": 12,
+    "block_params_B": 2.47,
+    "med_iter_ms": 2979.7,
+    "med_tflops_gpu": 153.5,
+    "last_loss": 8.6967,
+    "max_alloc_gb": 45.34,
+    "timers_ms": {
+      "embedding-grads-all-reduce": 0.0,
+      "optimizer": 332.3,
+      "batch-generator": 11.7,
+      "forward-compute": 1243.7,
+      "backward-compute": 1418.4
+    }
+  }
+]

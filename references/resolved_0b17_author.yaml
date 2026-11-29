@@ -1,0 +1,180 @@
+"run_id": "prom_0b17_phase1_scale_s20k_lr0p007_lrmul3"
+"model_name": "prom_0b17_phase1_scale_s20k_lr0p007_lrmul3"
+"recipe_name": "prom_0b17_data_scaling_slurm"
+"legacy_scripts": {}
+"metadata":
+  "tags":
+  - "bo_prom_p1"
+  - "0b17"
+  - "data_scaling"
+  - "fp8"
+  - "linear"
+  - "s20k"
+  - "lr0p007"
+  - "lrmul3"
+  "group_id": "prom_0b17_data_scaling_phase1"
+"launcher":
+  "type": "slurm"
+  "job_name": "prom_0b17_scale_s20k_lr0p007_m3"
+  "nodes": 1
+  "ntasks_per_node": 8
+  "gpus_per_node": 8
+  "cpus_per_task": 16
+  "gres": "gpu:8"
+  "exclusive": true
+  "mem": "0"
+  "time": "2-00:00:00"
+  "output": "logs/slurm/slurm-%x-%j.out"
+  "error": "logs/slurm/slurm-%x-%j.err"
+  "srun_cpu_bind": "none"
+  "extra_sbatch_args": []
+  "extra_srun_args": []
+"component_names":
+  "dataset": "bo_prom_p1"
+  "ckpt": "from_scratch"
+  "model": "qwen3_0b17"
+  "runtime_env": "prom_ablation_no_precision"
+  "training":
+    "base": "gpt_pretrain_base"
+    "low_precision": "fp8_blockwise_e4m3"
+    "optimization": "prom_ablation_linear_muonh"
+    "parallel": "pp1_mbs4_gbs512"
+    "long_context": "rope_4k"
+    "recipe": "bo12b_final5000_np500"
+"dataset":
+  "train_data_path": "/home/bo_workspace/data/prom/v1/phase1_npy"
+  "valid_data_path": "/home/bo_workspace/data/0b6_12b_valid"
+  "tokenizer_type": "NullTokenizer"
+  "vocab_size": 151936
+  "tiktoken_pattern": "v2"
+  "eos_token_id": 151645
+  "no_mmap_bin_files": true
+  "num_workers": 0
+  "train_samples": 107271866
+  "validate_metadata": true
+  "source_scripts":
+  - "scripts/bo_prom_p1.sh"
+  - "scripts/prom/train_prom_1b7_exp_blkfp8_e4m3_muonh_power_wsdp_lrmul10.sh"
+"ckpt":
+  "mode": "from_scratch"
+  "checkpoint_root": "checkpoints"
+  "load_checkpoint_path": ""
+  "save_checkpoint_path": "checkpoints/prom_0b17_phase1_scale_s20k_lr0p007_lrmul3"
+  "save_checkpoints": true
+  "use_checkpoint_args": false
+  "use_mp_args_from_checkpoint_args": false
+  "no_load_optim": false
+  "no_load_rng": false
+  "exit_on_missing_checkpoint": false
+"model":
+  "num_layers": 28
+  "hidden_size": 512
+  "ffn_hidden_size": 1536
+  "num_attention_heads": 8
+  "group_query_attention": true
+  "num_query_groups": 8
+  "kv_channels": 64
+  "untie_embeddings_and_output_weights": false
+  "disable_bias_linear": true
+  "attention_softmax_in_fp32": true
+  "accumulate_allreduce_grads_in_fp32": true
+  "attention_dropout": 0.0
+  "attention_type": "thd"
+  "hidden_dropout": 0.0
+  "swiglu": true
+  "init_method_std": 0.018
+  "normalization": "RMSNorm"
+  "qk_layernorm": true
+"runtime_env":
+  "megatron_root": "."
+  "checkpoint_root": "./checkpoints"
+  "tensorboard_root": "./tensorboard_logs"
+  "wandb_root": "./wandb_logs"
+  "data_cache_root": "./local"
+  "log_root": "./logs"
+  "project_name": "prom_0b17_data_scaling"
+  "nccl_env_script": "/home/software/nccl-env.sh"
+  "require_nccl_env_script": false
+  "venv_dir": "/home/kairong/miniconda3/envs/megatron_v1"
+  "python": "auto"
+  "env":
+    "CUDA_DEVICE_MAX_CONNECTIONS": "1"
+    "NCCL_DEBUG": "WARN"
+    "NCCL_AVOID_RECORD_STREAMS": "1"
+    "NCCL_CUMEM_ENABLE": "0"
+    "NCCL_IB_HCA": "mlx5_0,mlx5_1"
+    "NCCL_IB_SPLIT_DATA_ON_QPS": "1"
+    "NCCL_IB_QPS_PER_CONNECTION": "64"
+    "NCCL_SOCKET_IFNAME": "ibs3f0"
+    "GLOO_SOCKET_IFNAME": "ibs3f0"
+  "unset_env":
+  - "HTTP_PROXY"
+  - "HTTPS_PROXY"
+  - "http_proxy"
+  - "https_proxy"
+  - "ALL_PROXY"
+  - "all_proxy"
+  "enable_numa_bind": true
+  "print_env": false
+  "precision_monitor":
+    "enabled": false
+"training":
+  "clip_grad": 1.0
+  "weight_decay": 0.1
+  "adam_beta1": 0.9
+  "adam_beta2": 0.95
+  "bf16": true
+  "cross_entropy_loss_fusion": true
+  "cross_entropy_fusion_impl": "te"
+  "calculate_per_token_loss": true
+  "manual_gc": true
+  "rerun_mode": "skip"
+  "empty_unused_memory_level": 0
+  "ddp":
+    "use_distributed_optimizer": true
+    "overlap_grad_reduce": true
+    "overlap_param_gather": true
+  "logging":
+    "log_interval": 1
+    "diag_interval": 20
+    "tensorboard_log_interval": 1
+    "eval_iters": 5
+    "eval_interval": 100
+    "timing_log_level": 0
+    "timing_log_option": "minmax"
+    "ckpt_format": "torch_dist"
+    "dist_ckpt_strictness": "assume_ok_unexpected"
+    "distributed_timeout_minutes": 60
+    "non_persistent_ckpt_type": "global"
+    "save_interval": 20000
+    "save_retain_interval": 20000
+    "non_persistent_save_interval": 500
+  "dtype": "fp8"
+  "fp8_format": "e4m3"
+  "fp8_recipe": "blockwise"
+  "train_samples": "target_step_times_global_batch"
+  "lr": 0.007
+  "min_lr": 1.0e-05
+  "lr_decay_style": "linear"
+  "lr_warmup_samples": 40000
+  "optimizer":
+    "kind": "muon_hyperball"
+    "scalar_optimizer": "adam"
+    "eps": "1e-12"
+    "lr_mult": 3
+  "micro_batch_size": 4
+  "global_batch_size": 512
+  "parallel":
+    "tensor_model_parallel_size": 1
+    "pipeline_model_parallel_size": 1
+    "pipeline_model_parallel_layout": "Et*28L"
+    "context_parallel_size": 1
+    "sequence_parallel": true
+    "use_tp_pp_dp_mapping": true
+  "long_context":
+    "seq_length": 4096
+    "max_position_embeddings": 4096
+    "position_embedding_type": "rope"
+    "rotary_base": 10000
+    "rotary_percent": 1.0
+  "target_step": 20000

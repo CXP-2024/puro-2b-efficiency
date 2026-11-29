@@ -1,0 +1,5 @@
+# Reference Files (from WeChat group, 2026-11-29)
+
+- `resolved_0b17_author.yaml`: Author's resolved training config for `qwen3_0b17` data-scaling ablation (`28L / H=512 / FFN=1536 / 8 heads / 8 kv_groups / kv_dim=64`, tied embeddings, `fp8_blockwise_e4m3`, `muon_hyperball` with `lr=0.007, lr_mult=3`, linear decay, `mbs=4, gbs=512`, `target_step=20000`).
+- `install_megatron_uv_author.sh`: Author's uv environment setup script targeting RTX 4090 / 5090 clusters (`CUDA 13.0`, `PyTorch 2.9.1+cu130`, `TE 2.21` pinned at `7457e47d`, `flash-attn==2.8.3`, `emerging-optimizers@v0.2.0`, `apex` pinned at `f199212d` with `List_inl.h` nvcc patch). Note: `NVTE_CUDA_ARCHS` whitelist in this script only accepts `89`/`120` (not H100 `90`); keep for the 5090 cluster or Apex build reference.
+- Official tokenization pipeline (`puro_150k_seq4097.zip`, not checked in due to ~11 MB tokenizer files): two-stage `raw_text2tokenized_parquet.py` → `parquet2npy.py` producing 4097-token `uint32` NPY rows (`EOS=151645`, tail `PAD=151653`, writing both `metadata.json` and `meta_data.json`).

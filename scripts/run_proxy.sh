@@ -26,9 +26,12 @@ WARMUP_SAMPLES=${WARMUP_SAMPLES:-$((GLOBAL_BATCH * 100))}
 LR=${LR:-0.005}
 MIN_LR=${MIN_LR:-0.0005}
 PRECISION=${PRECISION:-bf16}         # bf16 | fp8
+OPTIMIZER=${OPTIMIZER:-muon_hyperball}  # muon_hyperball | adam
 NGPU=${NGPU:-1}
+MASTER_PORT=${MASTER_PORT:-29500}
 EVAL_INTERVAL=${EVAL_INTERVAL:-200}
 SAVE_INTERVAL=${SAVE_INTERVAL:-1000000}
+NO_SAVE=${NO_SAVE:-0}
 
 mkdir -p "$RUN_DIR/ckpt" "$RUN_DIR/tb" "$RUN_DIR/data_cache"
 
@@ -64,14 +67,7 @@ optimizer_args=(
   --global-batch-size "$GLOBAL_BATCH"
   --clip-grad 1.0
   --weight-decay 0.1
-  --optimizer muon_hyperball
-  --muon-hyperball-scalar-optimizer adam
-  --muon-hyperball-eps 1e-12
-  --muon-hyperball-lr-mult 10.0
-  --muon-qkv-norm-mode separate
-  --muon-swiglu-norm-mode separate
-  --muon-qkv-ns-mode separate
-  --muon-swiglu-ns-mode separate
+  --optimizer "$OPTIMIZER"
   --adam-beta1 0.9
   --adam-beta2 0.95
   --bf16
@@ -88,6 +84,18 @@ optimizer_args=(
   --pipeline-model-parallel-size 1
   --context-parallel-size 1
 )
+
+if [[ $OPTIMIZER == muon_hyperball ]]; then
+  optimizer_args+=(
+    --muon-hyperball-scalar-optimizer adam
+    --muon-hyperball-eps 1e-12
+    --muon-hyperball-lr-mult "${MUON_LR_MULT:-10.0}"
+    --muon-qkv-norm-mode separate
+    --muon-swiglu-norm-mode separate
+    --muon-qkv-ns-mode separate
+    --muon-swiglu-ns-mode separate
+  )
+fi
 
 if [[ $PRECISION == fp8 ]]; then
   optimizer_args+=(--fp8-format e4m3 --fp8-recipe blockwise)
@@ -131,13 +139,18 @@ runtime_args=(
   --ckpt-format torch_dist
   --distributed-timeout-minutes 60
   --tensorboard-dir "$RUN_DIR/tb"
-  --load "$RUN_DIR/ckpt"
-  --save "$RUN_DIR/ckpt"
-  --save-interval "$SAVE_INTERVAL"
   --diag-interval 100
 )
 
-exec python -m torch.distributed.run --nproc-per-node "$NGPU" "$repo_root/pretrain_gpt.py" \
+if [[ $NO_SAVE != 1 ]]; then
+  runtime_args+=(
+    --load "$RUN_DIR/ckpt"
+    --save "$RUN_DIR/ckpt"
+    --save-interval "$SAVE_INTERVAL"
+  )
+fi
+
+exec python -m torch.distributed.run --nproc-per-node "$NGPU" --master-port "$MASTER_PORT" "$repo_root/pretrain_gpt.py" \
   "${model_args[@]}" \
   "${optimizer_args[@]}" \
   "${data_args[@]}" \
