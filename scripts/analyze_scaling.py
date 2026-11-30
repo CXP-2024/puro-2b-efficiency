@@ -41,34 +41,42 @@ COMPUTE_MULTIPLIERS = {
 }
 
 
-def parse_training_log(path: Path, seq_len: int = 4096) -> dict:
-    text = path.read_text(encoding="utf-8", errors="replace")
-    train_pts = []
-    val_pts = {}
-    for line in text.splitlines():
-        m = ITER_RE.search(line)
-        if m:
-            it = int(m.group(1))
-            samples = int(m.group(3))
-            pt = {
-                "iter": it,
-                "total_iters": int(m.group(2)),
-                "samples": samples,
-                "tokens_B": samples * seq_len / 1e9,
-                "ms": float(m.group(4)),
-                "tflops": float(m.group(5)),
-                "lr": float(m.group(6)),
-                "lm_loss": float(m.group(7)),
-            }
-            mlb = LB_RE.search(line)
-            if mlb:
-                pt["lb_loss"] = float(mlb.group(1))
-            train_pts.append(pt)
+def parse_training_log(path_spec: str, seq_len: int = 4096) -> dict:
+    """Parse one or more comma-separated Megatron logs (stitching resumed runs cleanly)."""
+    train_by_iter: Dict[int, dict] = {}
+    val_pts: Dict[int, float] = {}
+    for p_str in path_spec.split(","):
+        p_str = p_str.strip()
+        if not p_str:
             continue
-        mv = VAL_RE.search(line)
-        if mv:
-            it = int(mv.group(1))
-            val_pts[it] = float(mv.group(2))
+        text = Path(p_str).read_text(encoding="utf-8", errors="replace")
+        for line in text.splitlines():
+            m = ITER_RE.search(line)
+            if m:
+                it = int(m.group(1))
+                samples = int(m.group(3))
+                pt = {
+                    "iter": it,
+                    "total_iters": int(m.group(2)),
+                    "samples": samples,
+                    "tokens_B": samples * seq_len / 1e9,
+                    "ms": float(m.group(4)),
+                    "tflops": float(m.group(5)),
+                    "lr": float(m.group(6)),
+                    "lm_loss": float(m.group(7)),
+                }
+                mlb = LB_RE.search(line)
+                if mlb:
+                    pt["lb_loss"] = float(mlb.group(1))
+                # Later log overwrites overlapping iterations after checkpoint resume
+                train_by_iter[it] = pt
+                continue
+            mv = VAL_RE.search(line)
+            if mv:
+                it = int(mv.group(1))
+                val_pts[it] = float(mv.group(2))
+
+    train_pts = [train_by_iter[k] for k in sorted(train_by_iter)]
 
     iter_to_tok = {p["iter"]: p["tokens_B"] for p in train_pts}
     val_list = []
@@ -146,7 +154,7 @@ def main():
     runs = {}
     for spec in args.logs:
         name, path_s = spec.split("=", 1)
-        runs[name] = parse_training_log(Path(path_s))
+        runs[name] = parse_training_log(path_s)
 
     evals = {}
     for spec in args.eval_jsons:
