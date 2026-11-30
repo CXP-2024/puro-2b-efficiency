@@ -1,0 +1,82 @@
+{
+  "dense_bf16_pp1_mbs4": {
+    "iter_ms": 1601.9,
+    "tflops": 480.0,
+    "peak_gb": 51.5,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "dense_fp8_pp1_mbs4": {
+    "iter_ms": 1433.9,
+    "tflops": 536.3,
+    "peak_gb": 49.91,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "dense_fp8_pp2_mbs2": {
+    "iter_ms": 1963.8,
+    "tflops": 391.6,
+    "peak_gb": 29.56,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "dense_fp8_pp2_mbs4": {
+    "iter_ms": 1655.7,
+    "tflops": 464.4,
+    "peak_gb": 47.94,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "dense_fp8_pp4_mbs2": {
+    "iter_ms": 2063.3,
+    "tflops": 372.7,
+    "peak_gb": 27.06,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "fastmoe_k2_bf16_pp1_mbs4": {
+    "iter_ms": 1291.6,
+    "tflops": 354.0,
+    "peak_gb": 53.63,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "fastmoe_k2_fp8a_pp1_mbs4": {
+    "iter_ms": 1317.0,
+    "tflops": 347.2,
+    "peak_gb": 53.44,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "fastmoe_k2_fp8a_pp2_mbs2": {
+    "iter_ms": 2069.8,
+    "tflops": 220.9,
+    "peak_gb": 32.32,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "fastmoe_k2_fp8a_pp2_mbs4": {
+    "iter_ms": 1500.2,
+    "tflops": 304.8,
+    "peak_gb": 49.65,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  },
+  "fastmoe_k2_fp8a_pp4_mbs2": {
+    "iter_ms": 2187.7,
+    "tflops": 209.0,
+    "peak_gb": 28.56,
+    "fwd_ms": 0.0,
+    "bwd_ms": 0.0,
+    "opt_ms": 0.0
+  }
+}
