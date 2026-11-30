@@ -7,6 +7,7 @@ environment; when unset or 0, upstream Puro-Megatron behavior is unchanged.
 
 from __future__ import annotations
 
+import os
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
