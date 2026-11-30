@@ -4,7 +4,7 @@
 #SBATCH --gres=gpu:2
 #SBATCH --cpus-per-task=24
 #SBATCH --mem=96G
-#SBATCH --time=02:30:00
+#SBATCH --time=03:30:00
 #SBATCH --output=/home/pcx/projects/puro/logs/%x-%j.out
 #
 # Full E2 RegMix pipeline on 2xH100:

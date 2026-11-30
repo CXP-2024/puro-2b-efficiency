@@ -126,6 +126,66 @@ class Qwen3Block(nn.Module):
         return x
 
 
+class _SinglePassChunkedLinearCE(torch.autograd.Function):
+    """Exact single-pass chunked LM-head linear + FP32 cross-entropy (no recomputation!)."""
+
+    @staticmethod
+    def forward(
+        ctx,
+        h: torch.Tensor,
+        weight: torch.Tensor,
+        targets: torch.Tensor,
+        chunk_tokens: int,
+    ):
+        n = h.shape[0]
+        inv_n = 1.0 / n
+        total_loss = torch.zeros((), device=h.device, dtype=torch.float32)
+        need_grad = h.requires_grad or weight.requires_grad
+        grad_h = torch.empty_like(h) if h.requires_grad else None
+        grad_w = torch.zeros_like(weight, dtype=torch.float32) if weight.requires_grad else None
+        w_bf16 = weight.to(h.dtype)
+
+        for i in range(0, n, chunk_tokens):
+            hi = h[i : i + chunk_tokens]
+            yi = targets[i : i + chunk_tokens]
+            logits = F.linear(hi, w_bf16).float()
+            log_probs = F.log_softmax(logits, dim=-1)
+            total_loss = total_loss - log_probs.gather(-1, yi.unsqueeze(-1)).sum()
+            if need_grad:
+                probs = log_probs.exp_()
+                probs.scatter_add_(
+                    -1,
+                    yi.unsqueeze(-1),
+                    torch.full((len(yi), 1), -1.0, device=h.device, dtype=torch.float32),
+                )
+                probs.mul_(inv_n)
+                probs_bf16 = probs.to(h.dtype)
+                if grad_h is not None:
+                    grad_h[i : i + chunk_tokens] = probs_bf16 @ w_bf16
+                if grad_w is not None:
+                    grad_w.add_((probs_bf16.t() @ hi).float())
+
+        loss = total_loss * inv_n
+        if need_grad:
+            ctx.save_for_backward(
+                grad_h if grad_h is not None else torch.empty(0, device=h.device),
+                grad_w.to(weight.dtype) if grad_w is not None else torch.empty(0, device=h.device),
+            )
+            ctx.has_gh = grad_h is not None
+            ctx.has_gw = grad_w is not None
+        return loss
+
+    @staticmethod
+    def backward(ctx, grad_output):
+        gh, gw = ctx.saved_tensors
+        return (
+            gh * grad_output.to(gh.dtype) if ctx.has_gh else None,
+            gw * grad_output.to(gw.dtype) if ctx.has_gw else None,
+            None,
+            None,
+        )
+
+
 class Qwen3ProxyLM(nn.Module):
     def __init__(
         self,
@@ -161,27 +221,10 @@ class Qwen3ProxyLM(nn.Module):
     def forward_loss_chunked(
         self, input_ids: torch.Tensor, labels: torch.Tensor, chunk_tokens: int = 4096
     ) -> torch.Tensor:
-        """Compute exact CE loss in checkpointed chunks to keep peak VRAM <6 GB."""
+        """Compute exact single-pass chunked CE loss (no recomputation, peak VRAM ~5 GB)."""
         h = self.forward_hidden(input_ids).reshape(-1, self.hidden)
         y = labels.reshape(-1)
-        n = h.shape[0]
-        w = self.tok_emb.weight
-
-        def _chunk_ce(hi: torch.Tensor, weight: torch.Tensor, yi: torch.Tensor) -> torch.Tensor:
-            logits = F.linear(hi, weight)
-            return F.cross_entropy(logits.float(), yi, reduction="sum")
-
-        total_loss = torch.zeros((), device=h.device, dtype=torch.float32)
-        for i in range(0, n, chunk_tokens):
-            hi = h[i : i + chunk_tokens]
-            yi = y[i : i + chunk_tokens]
-            if torch.is_grad_enabled():
-                total_loss = total_loss + torch.utils.checkpoint.checkpoint(
-                    _chunk_ce, hi, w, yi, use_reentrant=False
-                )
-            else:
-                total_loss = total_loss + _chunk_ce(hi, w, yi)
-        return total_loss / n
+        return _SinglePassChunkedLinearCE.apply(h, self.tok_emb.weight, y, chunk_tokens)
 
 
 # ---------------------------------------------------------------------------
