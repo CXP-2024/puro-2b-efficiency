@@ -1,0 +1,35 @@
+{
+  "description": "Verified pure interior shard ranges (train/phase1, 12220 shards) and global row ranges (valid/phase1, 49976 rows) for the 6 semantic domains in /cfs/datasets/puro/{train,valid}/phase1.",
+  "domains": [
+    "en_web_edu",
+    "synthetic_edu",
+    "zh_web_edu",
+    "math",
+    "code",
+    "academic_arxiv"
+  ],
+  "natural_phase1_weights": {
+    "en_web_edu": 0.3001,
+    "synthetic_edu": 0.1369,
+    "zh_web_edu": 0.2404,
+    "math": 0.0928,
+    "code": 0.0865,
+    "academic_arxiv": 0.1433
+  },
+  "train_shard_ranges": {
+    "en_web_edu": [[6860, 10400]],
+    "synthetic_edu": [[2485, 4100]],
+    "zh_web_edu": [[1730, 2450], [4710, 6825]],
+    "math": [[4150, 4675], [11530, 12100]],
+    "code": [[10480, 11500]],
+    "academic_arxiv": [[10, 1700]]
+  },
+  "valid_row_ranges": {
+    "en_web_edu": [[28100, 42500]],
+    "synthetic_edu": [[10200, 16750]],
+    "zh_web_edu": [[7100, 10000], [19300, 27950]],
+    "math": [[17000, 19100], [47200, 49500]],
+    "code": [[42900, 47050]],
+    "academic_arxiv": [[50, 6950]]
+  }
+}
