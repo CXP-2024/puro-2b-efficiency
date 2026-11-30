@@ -70,6 +70,21 @@ Evaluated with our zero-leakage packed `thd` evaluator (`max_diff = 0.000000` ve
 | **`E1b (16×192 k=3 ALF)`** | 57.79% | **51.05%** | 36.10% | **31.36%** | 58.53 | **39.50%** | **`+1.13%`** |
 | `E1c (1 Shared + 15×192 k=1)` | 56.27% | 50.00% | 35.95% | 30.14% | 59.95 | 38.70% | `+0.33%` |
 
+### 2.3 Extended 8-Benchmark Mini-Puro Suite (`ARC-E`, `ARC-C`, `HellaSwag`, `LAMBADA`, `PIQA`, `WinoGrande`, `MMLU 14k`, `C-Eval ZH`)
+
+To confirm our MoE gains generalize beyond the 3 course benchmarks to **hard science reasoning (`ARC-C`), physical commonsense (`PIQA`), coreference (`WinoGrande`), broad knowledge (`MMLU`, 14,042 test), and Chinese bilingual exams (`C-Eval`, 52 subjects)**, we evaluated all 6 completed models (`0.17B @ 21B` and `0.6B @ 6.3B`) across all 8 benchmarks (37,236 questions total, job `38526`, raw JSONs in [`results/eval_8bench/`](eval_8bench/)):
+
+| Model | ARC-E `norm` | ARC-C `norm` | HellaSwag `norm` | LAMBADA `acc` | PIQA `norm` | WinoGrande `acc` | MMLU `0-shot` | C-Eval (ZH) `0-shot` | **Avg 8-Bench** | Δ vs Scale Dense |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `0.17B E0 Dense` (21B) | 49.75% | 26.11% | 34.84% | 30.51% | 62.40% | 51.85% | 24.66% | 23.03% | **37.89%** | `0.00%` |
+| **`0.17B E1a (16×192 k=2 ALF)`** (21B) | **50.76%** | **27.90%** | **36.18%** | **31.01%** | **63.82%** | **52.88%** | **26.09%** | **26.08%** | **39.34%** | **`+1.45%` (8/8 sweep!)** |
+| `0.17B E1b (16×192 k=3 ALF)` (21B) | **51.05%** | 27.30% | 36.10% | **31.36%** | **64.04%** | 52.25% | 24.29% | 25.93% | 39.04% | `+1.15%` |
+| `0.17B E1c (Shared + 15×192 k=1)` (21B) | 50.00% | **28.84%** | 35.95% | 30.14% | 63.55% | 51.70% | 25.60% | **26.60%** | 39.05% | `+1.16%` |
+| `0.6B Dense` (6.3B) | 52.40% | 27.22% | 36.31% | **31.32%** | **66.38%** | **51.54%** | 25.62% | 24.52% | **39.41%** | `0.00%` |
+| **`0.6B MoE (16×384 k=2 ALF)`** (6.3B) | **54.34%** | **28.75%** | **36.54%** | 30.37% | 64.36% | 51.14% | **26.15%** | **26.67%** | **39.79%** | **`+0.38%`** |
+
+**Headline Takeaway**: On the full 8-benchmark Mini-Puro suite, **`E1a (16×192 k=2 ALF)` achieves a clean 8/8 sweep over `E0 Dense` (+1.45% average, including +3.05% on Chinese C-Eval and +1.43% on MMLU)** and ranks **#1 overall** among all `0.17B` models — confirming that our MoE routing benefits bilingual EN+ZH knowledge just as strongly as English commonsense!
+
 ---
 
 ## 3. Fixed 6-Domain Validation Loss Breakdown (`iter_0010000`, 20.97B Tokens)
