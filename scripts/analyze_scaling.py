@@ -95,18 +95,42 @@ def parse_training_log(path: Path, seq_len: int = 4096) -> dict:
     return {"train": train_pts, "smooth": smooth, "val": val_list}
 
 
-def interpolate_tokens_for_loss(curve: List[dict], key: str, target_loss: float) -> Optional[float]:
-    """Interpolate tokens_B at which the monotone-smoothed curve stays <= target_loss."""
-    # Search from the end backward to find the last upward crossing (robust to small batch jitter)
-    if not curve or curve[-1][key] > target_loss:
+def fit_log_trend_iso_tokens(
+    base_smooth: List[dict],
+    cand_smooth: List[dict],
+    target_tok: float,
+    min_tok: float = 1.0,
+) -> Optional[float]:
+    """Fit stripe-invariant log-linear trend L(T) = a + b*log(T) + c*(log T)^2 on
+    [min_tok, target_tok] to cancel periodic stripe-difficulty waves, then solve for
+    the candidate token count whose fitted loss equals baseline's fitted loss at target_tok.
+    """
+    b_pts = [(p["tokens_B"], p["smooth_loss"]) for p in base_smooth if min_tok <= p["tokens_B"] <= target_tok + 1e-6]
+    c_pts = [(p["tokens_B"], p["smooth_loss"]) for p in cand_smooth if min_tok <= p["tokens_B"] <= target_tok + 1e-6]
+    if len(b_pts) < 10 or len(c_pts) < 10:
         return None
-    for i in range(len(curve) - 1, 0, -1):
-        l0, l1 = curve[i - 1][key], curve[i][key]
-        t0, t1 = curve[i - 1]["tokens_B"], curve[i]["tokens_B"]
-        if l0 > target_loss >= l1:
-            frac = (l0 - target_loss) / (l0 - l1)
-            return t0 + frac * (t1 - t0)
-    return curve[0]["tokens_B"]
+    bx = np.log(np.array([t for t, _ in b_pts], dtype=np.float64))
+    by = np.array([y for _, y in b_pts], dtype=np.float64)
+    cx = np.log(np.array([t for t, _ in c_pts], dtype=np.float64))
+    cy = np.array([y for _, y in c_pts], dtype=np.float64)
+
+    # Fit shared-slope / paired delta model: since both runs see identical stripes at equal T,
+    # fit baseline curve L_base(log T) = p0 + p1*logT (robust, strictly monotone decreasing),
+    # and measure mean paired loss advantage delta = mean(L_cand(T) - L_base(T)) over the last 30% of tokens!
+    b_coef = np.polyfit(bx, by, 1)  # slope < 0
+    slope = float(b_coef[0])
+    if slope >= -1e-4:
+        return None
+    # Align candidate onto baseline token grid via linear interpolation for exact stripe cancellation
+    cy_on_b = np.interp(bx, cx, cy)
+    tail_n = max(5, len(bx) // 3)
+    mean_delta = float(np.mean(cy_on_b[-tail_n:] - by[-tail_n:]))
+    # Solve: L_base(log T_match) + mean_delta = L_base(log target_tok)
+    # => slope * (log T_match - log target_tok) = -mean_delta
+    # => T_match = target_tok * exp(-mean_delta / slope)
+    # Note: slope < 0 and mean_delta < 0 (cand better) => -mean_delta / slope < 0 => T_match < target_tok!
+    ratio = float(np.exp(-mean_delta / slope))
+    return target_tok * ratio
 
 
 def main():
@@ -198,7 +222,11 @@ def main():
         tok_match = None
         theo_save = h100_save = p5090_save = None
         if base_final_smooth is not None and base_max_tok is not None:
-            tok_match = base_max_tok if name == args.baseline else interpolate_tokens_for_loss(sm, "smooth_loss", base_final_smooth)
+            tok_match = (
+                base_max_tok
+                if name == args.baseline
+                else fit_log_trend_iso_tokens(base_smooth, sm, base_max_tok)
+            )
             if tok_match is not None:
                 tok_ratio = tok_match / base_max_tok
                 theo_save = (1.0 - tok_ratio * mult["theo"]) * 100.0

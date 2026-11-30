@@ -4,6 +4,29 @@
 
 ## 2026-11-30
 
+**14:16 实时进度快照（34×H100 并发训练中：0.17B 四路 21B-token 对比 + E2 RegMix 扫描）**
+
+1. **已验证并入库的工具链**：
+   - **课程三基准 Megatron 原生评测器**（[`scripts/eval_course_benchmarks.py`](../scripts/eval_course_benchmarks.py) + [`scripts/run_eval_0b17.sh`](../scripts/run_eval_0b17.sh)）：使用与训练一致的 packed `thd` FlashAttention，冒烟作业 `38311` 验证 Dense 与 `PURO_FAST_MOE=1` 下均实现 **`max_diff = 0.000000` 零泄露**，全量评测 ARC-Easy (2,376) + HellaSwag (10,042) + LAMBADA OpenAI (5,153) + 6 域 Phase 1 valid loss 仅需 **~40 秒/checkpoint**。
+   - **Phase 1 六大语义域纯净分片地图**（[`results/phase1_domain_map.json`](../results/phase1_domain_map.json)）：标定 `/cfs/datasets/puro/{train,valid}/phase1` 中 `en_web_edu`、`synthetic_edu`、`zh_web_edu`、`math`、`code`、`academic_arxiv` 六大域的精确纯净区间，支撑零拷贝 RegMix 与分域验证。
+   - **0.6B 放大验证脚本就绪**（[`scripts/run_0b6_scaleup.sbatch`](../scripts/run_0b6_scaleup.sbatch)）：严格半宽 Puro-2B（`28L/1024H/3072FFN`，`16×384` MoE），待 0.17B 收官后即用胜出配方启动 6.3B tokens 配对验证。
+2. **`qwen3_0b17` 四路过训练缩放实验中期结果（截至 6.26B–7.90B tokens，目标 20.97B；原始曲线见 [`results/scaling_0b17_mid_curves.json`](../results/scaling_0b17_mid_curves.json)，对比图见 [`results/scaling_0b17_mid_pareto.png`](../results/scaling_0b17_mid_pareto.png)）**：
+   - 采用同数据分片配对对数斜率法（消除 stripe 难度波动）核算 6.26B tokens 等 Loss 算力节省：
+
+| 模型（8×H100） | 作业号 | 当前步数 / Tokens | 6.26B 处平滑 Loss | 同步长匹配 Val ΔLoss | 等 Loss 所需 Tokens | 2B 理论 FLOPs 省 | **H100 `FastMoE v2` 实测省** | **预估 5090 省** | 负载均衡 (`1.0`=均) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `E0 Dense` | `38295` | `2,983` / `6.26B` | `2.6785` | `0.0000` | `6.26B (1.00×)` | `0.0%` | `0.0%` | `0.0%` | — |
+| **`E1a 16×192 k=2 ALF`** | `38296` | `3,768` / `7.90B` | **`2.6408`** | **`-0.0397`** | **`5.38B (0.86×)`** | **`+48.9%`** | **`+33.9%`** | **`+40.7%`** | `1.046` |
+| **`E1b 16×192 k=3 ALF`** | `38297` | `3,502` / `7.34B` | **`2.6305`** | **`-0.0505`** | **`5.16B (0.82×)`** | **`+45.4%`** | **`+29.9%`** | **`+37.4%`** | `1.035` |
+| **`E1c 1 Shared + 15×192 k=1`** | `38298` | `3,065` / `6.43B` | **`2.6420`** | **`-0.0408`** | **`5.41B (0.86×)`** | **`+48.5%`** | **`+34.8%`** | **`+41.2%`** | `1.089` |
+
+   - 三路 MoE 全部零 NaN、负载均衡稳定在 `1.03–1.09`，在同等 token 下全部反超 Dense **`-0.040 ~ -0.051` nats**，`E1a k=2` 与 `E1c Shared+k=1` 均已实测突破 30% H100 墙钟算力节省（`+33.9% ~ +34.8%`）；`iter_0005000`（10.5B tokens）中间 checkpoint 预计 14:40–15:10 落盘并立即上三基准评测，最终 `iter_0010000`（21B tokens）预计 16:35–17:15 收官。
+3. **`E2 RegMix` Phase 1 六域数据配比扫描（作业 `38322`，2×H100，代码 [`scripts/regmix_phase1.py`](../scripts/regmix_phase1.py)）**：
+   - 采用自研单遍无重算 `_SinglePassChunkedLinearCE`，稳态吞吐达 `243.8k tok/s`（`10.0 min/组`），已完成 **10 / 24** 组 150M-token 代理训练（含自然配比、均匀配比、6 个单域 55% 锚点及前 2 组 Dirichlet 样本）：
+     - `uniform_6dom`（`bal=3.3835`, ARC `39.4%`）已明显优于 `natural_phase1`（`bal=3.4097`, ARC `36.2%`）；
+     - 锚点信号清晰：`synthetic_edu` 最强降 LAMBADA NLL（`8.719` vs `9.159`），`math` 助推 ARC（`36.8%`），过高 `zh_web_edu`（55%）显著拖累英文与均衡指标（`bal=3.5303`, ARC `34.0%`）。
+   - 预计 ~15:30 跑完 24 组扫描并自动拟合岭回归 + 单纯形优化，~16:30 完成 450M-token 头对头验证。
+
 **线 B 启动 + Fused Triton FP8 实测 + `FastGroupedMoE` 升级（DeepSeek-V3 Aux-Loss-Free + Shared Expert + 全局 Stripe Shuffle）**
 
 1. **零同步 Fused Triton FP8 MoE 实测（job `38300`，代码 `fast_moe/fp8_triton_ops.py` + `scripts/bench_fp8_triton_moe.py`）**：
