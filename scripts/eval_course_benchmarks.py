@@ -96,6 +96,12 @@ def add_eval_args(parser):
         help="Optional path to valid NPY dir (e.g. /cfs/datasets/puro/valid/phase1) for per-domain loss",
     )
     group.add_argument(
+        "--eval-valid-phase2",
+        type=str,
+        default=None,
+        help="Optional path to Phase 2 valid NPY dir (e.g. /cfs/datasets/puro/valid/phase2)",
+    )
+    group.add_argument(
         "--eval-domain-map",
         type=str,
         default=None,
@@ -936,6 +942,18 @@ def main():
             max_per_domain=args.eval_valid_max_per_domain,
             batch_size=max(1, args.eval_pack_rows * 2),
         )
+    if args.eval_valid_phase2 and os.path.exists(args.eval_valid_phase2):
+        p2_res = eval_valid_per_domain(
+            model,
+            args.eval_valid_phase2,
+            None,
+            seq_len,
+            eos_id,
+            max_per_domain=args.eval_valid_max_per_domain,
+            batch_size=max(1, args.eval_pack_rows * 2),
+        )
+        out["valid_phase2_loss"] = p2_res["overall_valid"]
+        print_rank_0(f"[Valid Phase 2 overall] loss={out['valid_phase2_loss']:.6f}")
 
     if args.eval_output_json:
         os.makedirs(os.path.dirname(os.path.abspath(args.eval_output_json)), exist_ok=True)

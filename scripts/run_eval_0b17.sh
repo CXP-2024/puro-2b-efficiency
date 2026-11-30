@@ -83,6 +83,11 @@ case "$EXP" in
     NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
     EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 "${ALF_COMMON[@]}")
     ;;
+  2b_moe_k3)
+    export PURO_FAST_MOE=1
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 3 "${ALF_COMMON[@]}")
+    ;;
   *)
     echo "Unknown EXP=$EXP" >&2
     exit 2
@@ -144,8 +149,11 @@ if [[ "${SELF_TEST:-0}" == "1" ]]; then
 fi
 if [[ "${EVAL_VALID:-1}" == "1" ]]; then
   MODEL_ARGS+=(--eval-valid-npy /cfs/datasets/puro/valid/phase1)
-  if [[ -f "$DOMAIN_MAP" ]]; then
+  if [[ "$DOMAIN_MAP" != "none" && -f "$DOMAIN_MAP" ]]; then
     MODEL_ARGS+=(--eval-domain-map "$DOMAIN_MAP")
+  fi
+  if [[ "${EVAL_PHASE2:-1}" == "1" && -d /cfs/datasets/puro/valid/phase2 ]]; then
+    MODEL_ARGS+=(--eval-valid-phase2 /cfs/datasets/puro/valid/phase2)
   fi
 fi
 

@@ -42,11 +42,12 @@ export MICRO_BATCH="${MICRO_BATCH:-4}"
 export GLOBAL_BATCH=512
 export TRAIN_SAMPLES="${TRAIN_SAMPLES:-2560000}"   # 5,000 steps = 10.49B tokens
 export WARMUP_SAMPLES=40960
-export LR=0.005
-export MIN_LR=1e-5
-export LR_DECAY_STYLE=linear
-export MUON_LR_MULT=10.0
-export PRECISION=fp8
+export LR="${LR:-0.005}"
+export MIN_LR="${MIN_LR:-1e-5}"
+export LR_DECAY_STYLE="${LR_DECAY_STYLE:-linear}"
+export MUON_LR_MULT="${MUON_LR_MULT:-10.0}"
+export PURO_EXPERT_LR_MULT="${PURO_EXPERT_LR_MULT:-1.0}"
+export PRECISION="${PRECISION:-fp8}"
 
 export EVAL_INTERVAL=250
 export EVAL_ITERS=16
@@ -66,13 +67,30 @@ case "$EXP" in
   dense)
     export FAST_MOE=0
     ;;
-  moe_k2)
+  moe_k2|moe_k2_fixed)
     export FAST_MOE=1
     export PURO_MOE_BIAS_FREEZE_FRAC=0.90
     EXTRA_ARGS+=(
       --num-experts 16
       --moe-ffn-hidden-size 768
       --moe-router-topk 2
+      --moe-grouped-gemm
+      --moe-token-dispatcher-type alltoall
+      --moe-router-load-balancing-type aux_loss
+      --moe-aux-loss-coeff 1e-4
+      --moe-router-score-function sigmoid
+      --moe-router-enable-expert-bias
+      --moe-router-bias-update-rate 0.002
+      --moe-router-dtype fp32
+    )
+    ;;
+  moe_k3|moe_k3_fixed)
+    export FAST_MOE=1
+    export PURO_MOE_BIAS_FREEZE_FRAC=0.90
+    EXTRA_ARGS+=(
+      --num-experts 16
+      --moe-ffn-hidden-size 768
+      --moe-router-topk 3
       --moe-grouped-gemm
       --moe-token-dispatcher-type alltoall
       --moe-router-load-balancing-type aux_loss
