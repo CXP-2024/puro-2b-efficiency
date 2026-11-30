@@ -4,6 +4,25 @@
 
 ## 2026-11-30
 
+**线 B 启动 + Fused Triton FP8 实测 + `FastGroupedMoE` 升级（DeepSeek-V3 Aux-Loss-Free + Shared Expert + 全局 Stripe Shuffle）**
+
+1. **零同步 Fused Triton FP8 MoE 实测（job `38300`，代码 `fast_moe/fp8_triton_ops.py` + `scripts/bench_fp8_triton_moe.py`）**：
+   - 实现了融合 Triton `permute+16-row-pad+FP8 quant`、`SwiGLU+FP8 quant`、rowwise FP8 quant 与 pad-row 清零核（混合 FP8 fwd/dgrad + BF16 wgrad），通过数值等价检查（零 NaN，rel L2 `0.072–0.081`）与零同步验证（`ZERO CUDA SYNCS`）。
+   - H100 孤立层对比（`results/fast_moe_fp8_triton_h100_38300.json`）：`mbs=4` 下 `16×768 k=2` Fused FP8 为 `3.460 ms`（快于 TE FP8 Dense `4.686 ms` 26.2%），但 **BF16 `FastGroupedMoE v2` 仅 `2.663 ms`**（快于 TE FP8 Dense **43.2%**，且比 Fused FP8 快 30%）；`mbs=2` 下 BF16 `1.645 ms` 同样大幅领先 Fused FP8 `3.261 ms` 与 TE FP8 Dense `2.389 ms`。
+   - 结论：**H100 上 `FP8-Attn + BF16 FastGroupedMoE v2` 严格最优**（16 专家下每专家 token 数位于 H100 BF16 屋顶线附近、低于 FP8 屋顶线）；Fused FP8 核保留至算力/带宽比更低的 RTX 5090 阶段实测。
+2. **修复 `/cfs/datasets/puro` 顺序读取并升级 `FastGroupedMoE`（更新 `patches/fast_moe_puro_megatron.patch`）**：
+   - 审计发现 `CustomGPTDataset` 严格按目录字典序顺序读取分片（会导致前期只看到 `alpaca-zh`/`arxiv`/`baidu-baike`）。在 `pretrain_gpt.py` 新增环境变量门控的 **`PURO_STRIPE_SHUFFLE=128`**（零拷贝 Stripe-Interleaved Shuffler：每次随机打乱 128 个分片并轮转交错采样，49.8M 条 / 204B tok 全局混匀；验证集 13 个分片全量交错）。
+   - `fast_moe/megatron_moe.py` 与 `moe_layer.py` 新增 **DeepSeek-V3 Aux-Loss-Free 专家偏置**（`sigmoid` + `expert_bias`，自动跨卡同步 `local_tokens_per_expert` 更新偏置，并归一化 sigmoid 负载均衡指标使其以 `1.0` 为均衡基准）与 **Shared Expert** 支持（兼容 `PURO_FAST_MOE=1`）。
+   - 2×H100 校准验证（job `38294`）：`E0 Dense`、`E1a (16×192 k=2 ALF)`、`E1c (1 Shared 192 + 15×192 k=1 ALF)` 全部零 NaN 跑通。
+3. **正式启动 21B-token 过训练 `qwen3_0b17` 四路对比实验（对齐作者 `resolved_0b17_author.yaml`，28L/512H/tied，MuonH `lr=0.007→1e-5` 线性衰减，`gbs=512`，`10,000` 步 = 20.97B tokens ≈ 220 tok/non-emb-param）**：
+   - 脚本：`scripts/run_0b17_scaling.sbatch` + `scripts/analyze_scaling.py`（自动提取验证曲线并绘制 Tokens / Iso-FLOPs / Real Wall-Clock Pareto 图）。
+   - 作业队列：
+     - `38296`（`puro-e1a-k2`，16×192 k=2 ALF，8×H100 `llm-node06`）：**运行中**，`~1.24 s/iter`（`232 TFLOP/s/GPU`，预计 ~3.5h 跑完），`load_balancing_loss` 稳定收敛在 `1.07`。
+     - `38297`（`puro-e1b-k3`，16×192 k=3 ALF，8×H100 `llm-node08`）：**运行中**，`~1.31 s/iter`（`228 TFLOP/s/GPU`，峰值显存 `58.0 GB`，预计 ~3.6h），`load_balancing_loss = 1.02–1.07`。
+     - `38295`（`puro-e0-dense`，Dense FFN=1536，8×H100 `dev`）：排队首位，待 `llm-node01` 约 18 分钟后空出即启动。
+     - `38298`（`puro-e1c-shk1`，1 Shared 192 + 15×192 k=1 ALF，8×H100 `gpu`）：排队首位，待 `llm-node02` 约 14 分钟后空出即启动。
+   - **接下来并行推进**：开发课程基准评测脚本（`/cfs/datasets/course-llm-eval`：ARC-Easy / HellaSwag / LAMBADA OpenAI）并在空余 H100 上启动 E2 RegMix 数据配比探测实验。
+
 **集群公共数据更新（`/cfs/datasets/puro` 正式发布）**
 
 - 吕凯风老师昨晚作业 `37405` 已完成，正式发布 **`/cfs/datasets/puro/`**（`TRAIN_DATA_PATH=/cfs/datasets/puro/train`，`VALID_DATA_PATH=/cfs/datasets/puro/valid`，可追加 `/phase1` 或 `/phase2`）：

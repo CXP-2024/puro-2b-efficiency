@@ -70,13 +70,32 @@ Steady-state median of iterations 4–12 (`28L, H=2048, dense FFN=6144, seq=4096
 
 ---
 
-## 3. FP8 Expert Kernel Feasibility Probe (Job `38280`)
+## 3. Fused Triton FP8 `_scaled_grouped_mm` MoE Benchmark (Jobs `38280`, `38300`)
 
-We verified all three PyTorch 2.14 native FP8 `torch._scaled_grouped_mm` GEMM signatures on H100:
-- Forward (`2D@3D->2D`): `scale_a: (M,)`, `scale_b: (E, N)` — **PASS** (`0.425 ms` GEMM-only at `mbs=4, k=2`).
-- Dgrad (`2D@3D->2D`): `scale_dy: (M,)`, `scale_w: (E, K)` — **PASS**.
-- Wgrad (`2D@2D->3D`, `offs` on contracting dim): `scale_a: (E*K,)`, `scale_b: (E*N,)` — **PASS** (`out=(16, 2048, 1536)`).
-- However, naive unfused PyTorch rowwise quantization takes `2.2 ms` vs `0.646 ms` total for BF16 `_grouped_mm + SwiGLU` forward at `mbs=4, k=2`. Therefore, FP8 experts only make sense with **fused Triton permute+quantize and SwiGLU+quantize kernels** — low priority on H100 (where BF16 experts already beat FP8 Dense by 13% fwd+bwd), high value to add specifically when targeting **RTX 5090** (where FP8 peak is 2× BF16 and compute takes 4.7× longer).
+We implemented and verified a complete **zero-sync fused Triton FP8 MoE block** ([`fast_moe/fp8_triton_ops.py`](../fast_moe/fp8_triton_ops.py), benchmark [`scripts/bench_fp8_triton_moe.py`](../scripts/bench_fp8_triton_moe.py), raw JSON `results/fast_moe_fp8_triton_h100_38300.json`):
+- **Fused Triton kernels**:
+  - `fused_permute_pad_fp8_kernel`: permutes tokens into 16-row-aligned per-expert slots AND performs dynamic per-row FP8 E4M3 quantization in a single memory pass.
+  - `fused_swiglu_fp8_kernel`: computes SwiGLU activation AND per-row FP8 E4M3 quantization in a single pass.
+  - `quantize_rowwise_fp8_kernel` + `zero_pad_rows_kernel` (zeroes `<=15` pad rows per expert so backward wgrad never reads uninitialized memory).
+- **Hybrid precision path**: FP8 `torch._scaled_grouped_mm` for forward + dgrad, BF16 `torch._grouped_mm` for wgrad (avoiding transposed-K quantization overhead).
+- **Correctness & sync verification (`38300`)**:
+  - Zero NaNs; relative L2 error vs BF16 reference: `out=0.081`, `gx=0.081`, `gw1=0.072`, `gw2=0.072` (exact FP8 E4M3 quantization floor).
+  - Verified **ZERO CUDA SYNCS** under `torch.cuda.set_sync_debug_mode("error")`.
+- **H100 Isolated Layer Latency (`38300`, Puro-2B `H=2048, D_dense=6144`, fwd+bwd)**:
+
+| MBS (Tokens) | Config | TE FP8 Dense (ms) | BF16 `FastGroupedMoE` (ms) | Fused FP8 `FastGroupedMoE` (ms) | FP8 vs BF16 MoE | FP8 MoE vs TE FP8 Dense |
+|---|---|---:|---:|---:|---:|---:|
+| `mbs=2` (8,192) | `16×768 k=2` | 2.389 | **1.645** | 3.261 | 1.98× slower | 1.365× |
+| `mbs=2` (8,192) | `16×768 k=3` | 2.389 | **2.065** | 4.030 | 1.95× slower | 1.687× |
+| `mbs=2` (8,192) | `8×1536 k=1` | 2.389 | **1.595** | 2.561 | 1.61× slower | 1.072× |
+| `mbs=4` (16,384) | `16×768 k=2` | 4.686 | **2.663** | 3.460 | 1.30× slower | **0.738× (-26.2%)** |
+| `mbs=4` (16,384) | `16×768 k=3` | 4.686 | **3.467** | 4.314 | 1.24× slower | **0.921× (-7.9%)** |
+| `mbs=4` (16,384) | `8×1536 k=1` | 4.686 | **2.454** | 3.140 | 1.28× slower | **0.670× (-33.0%)** |
+
+- **Hardware takeaway**:
+  - On **H100**, per-expert batch size (`~1024–2048` rows) puts `16×768` right near H100's BF16 roofline ridge (`295 FLOP/B`) and below H100's FP8 ridge (`590 FLOP/B`) once dynamic FP8 quantization, 16-row alignment padding, and BF16 wgrad are counted. Meanwhile, **BF16 `FastGroupedMoE v2` (`2.663 ms`) already beats TE FP8 Dense (`4.686 ms`) by `-43.2%` at `mbs=4` and `-31.1%` even at `mbs=2` (`1.645` vs `2.389 ms`)!**
+  - Therefore, on H100 our **`FP8-Attn + BF16 FastGroupedMoE v2`** hybrid (`1360.7 ms` E2E vs `1480.7 ms` FP8 Dense) is strictly optimal.
+  - On **RTX 5090** (Blackwell SM120, where FP8/BF16 Tensor Core ratio is much higher and compute/BW ridge is 2.5× lower), we now have both zero-sync BF16 (`fast_moe/triton_ops.py`) and zero-sync Fused FP8 (`fast_moe/fp8_triton_ops.py`) ready for side-by-side benchmarking alongside TE 2.21!
 
 ---
 

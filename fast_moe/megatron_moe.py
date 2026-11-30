@@ -155,31 +155,53 @@ def fast_moe_layer_forward(moe_layer, hidden_states: torch.Tensor, padding_mask=
     for hook in moe_layer.router._forward_pre_hooks.values():
         hook(moe_layer.router, (x_2d,))
 
-    # 1. Router gating (reusing moe_layer.router.weight; compute matmul in input dtype, softmax in FP32)
+    # 1. Router gating (reusing moe_layer.router.weight; compute matmul in input dtype, softmax/sigmoid in FP32)
     router_w = moe_layer.router.weight
     logits = F.linear(x_2d, router_w.to(x_2d.dtype)).float()
+    use_sigmoid = getattr(cfg, "moe_router_score_function", "softmax") == "sigmoid"
+    scores_full = torch.sigmoid(logits) if use_sigmoid else torch.softmax(logits, dim=-1)
 
     if cfg.moe_router_force_load_balancing:
         # Deterministic perfectly-balanced top-k assignment on GPU (for controlled throughput tests)
-        scores_full = torch.softmax(logits, dim=-1)
         base = torch.arange(T, device=x_2d.device, dtype=torch.int64).unsqueeze(1)
         offsets = torch.arange(k, device=x_2d.device, dtype=torch.int64).unsqueeze(0)
         topk_idx = (base * k + offsets) % E
         topk_vals = torch.gather(logits, 1, topk_idx)
         probs = torch.softmax(topk_vals, dim=-1).to(x_2d.dtype)
-    elif cfg.moe_router_pre_softmax:
-        scores_full = torch.softmax(logits, dim=-1)
+    elif getattr(cfg, "moe_router_enable_expert_bias", False) and moe_layer.router.expert_bias is not None:
+        # DeepSeek-V3 Aux-Loss-Free balancing: select with bias, gate with unbiased scores
+        moe_layer.router._maintain_float32_expert_bias()
+        scores_for_routing = scores_full + moe_layer.router.expert_bias.float().unsqueeze(0)
+        _, topk_idx = torch.topk(scores_for_routing, k, dim=-1)
+        probs_f = torch.gather(scores_full, 1, topk_idx)
+        if k > 1 or not use_sigmoid:
+            probs_f = probs_f / (probs_f.sum(dim=-1, keepdim=True) + 1e-20)
+        probs = probs_f.to(x_2d.dtype)
+    elif cfg.moe_router_pre_softmax or use_sigmoid:
         probs_f, topk_idx = torch.topk(scores_full, k, dim=-1)
+        if use_sigmoid and k > 1:
+            probs_f = probs_f / (probs_f.sum(dim=-1, keepdim=True) + 1e-20)
         probs = probs_f.to(x_2d.dtype)
     else:
-        scores_full = torch.softmax(logits, dim=-1)
         topk_vals, topk_idx = torch.topk(logits, k, dim=-1)
         probs = torch.softmax(topk_vals, dim=-1).to(x_2d.dtype)
 
-    # 2. GPU-only routing indices (8-bit radix sort + bincount + cumsum, zero host sync)
+    # 2. GPU-only routing indices (8-bit radix sort + fused Triton maps + searchsorted, zero host sync)
     tok_ids, inv_order, counts, offs = compute_routing_indices(topk_idx, E)
 
-    # 3. Switch/GShard load balancing aux loss (reusing counts, exact Megatron tracker + autoscaler)
+    # Accumulate token counts for Megatron's distributed expert_bias update (in finalize_model_grads)
+    if (
+        moe_layer.training
+        and torch.is_grad_enabled()
+        and getattr(cfg, "moe_router_enable_expert_bias", False)
+        and moe_layer.router.local_tokens_per_expert is not None
+    ):
+        with torch.no_grad():
+            moe_layer.router.local_tokens_per_expert += counts.to(
+                moe_layer.router.local_tokens_per_expert.dtype
+            )
+
+    # 3. Switch/GShard load balancing aux loss (and balance metric tracking even when aux_loss=0)
     aux_coeff = cfg.moe_aux_loss_coeff
     if isinstance(aux_coeff, (list, tuple)):
         aux_coeff = aux_coeff[0] if aux_coeff else 0.0
@@ -187,28 +209,50 @@ def fast_moe_layer_forward(moe_layer, hidden_states: torch.Tensor, padding_mask=
     if isinstance(lb_type, (list, tuple)):
         lb_type = lb_type[0] if lb_type else "none"
 
-    if moe_layer.training and torch.is_grad_enabled() and aux_coeff and aux_coeff > 0.0 and lb_type != "none":
+    if moe_layer.training and torch.is_grad_enabled():
         f_i = counts.float() / (T * k)
-        p_i = scores_full.mean(dim=0)
-        aux_loss = (E * torch.sum(f_i * p_i)) * float(aux_coeff)
-
-        num_layers = cfg.num_layers + (cfg.mtp_num_layers or 0)
-        save_to_aux_losses_tracker(
-            "load_balancing_loss",
-            aux_loss / float(aux_coeff),
-            moe_layer.layer_number,
-            num_layers,
-            reduce_group=None,
-            reduce_group_has_dp=False,
+        # Normalize scores for sigmoid so balanced load always yields raw_lb == 1.0
+        scores_prob = (
+            scores_full / (scores_full.sum(dim=-1, keepdim=True) + 1e-20)
+            if use_sigmoid
+            else scores_full
         )
-        if cfg.calculate_per_token_loss:
-            probs = MoEAuxLossAutoScaler.apply(probs, aux_loss * T)
-        else:
-            probs = MoEAuxLossAutoScaler.apply(probs, aux_loss)
+        p_i = scores_prob.mean(dim=0)
+        raw_lb = E * torch.sum(f_i * p_i)
+        num_layers = cfg.num_layers + (cfg.mtp_num_layers or 0)
+        if aux_coeff and aux_coeff > 0.0 and lb_type != "none":
+            aux_loss = raw_lb * float(aux_coeff)
+            save_to_aux_losses_tracker(
+                "load_balancing_loss",
+                raw_lb,
+                moe_layer.layer_number,
+                num_layers,
+                reduce_group=None,
+                reduce_group_has_dp=False,
+            )
+            if cfg.calculate_per_token_loss:
+                probs = MoEAuxLossAutoScaler.apply(probs, aux_loss * T)
+            else:
+                probs = MoEAuxLossAutoScaler.apply(probs, aux_loss)
+        elif getattr(cfg, "moe_router_enable_expert_bias", False):
+            # Log balance metric without injecting aux_loss gradient
+            save_to_aux_losses_tracker(
+                "load_balancing_loss",
+                raw_lb.detach(),
+                moe_layer.layer_number,
+                num_layers,
+                reduce_group=None,
+                reduce_group_has_dp=False,
+            )
 
     # 4. Zero-atomic Triton permute -> experts.__call__ (triggers DDP pre-hook!) -> weighted unpermute
     x_perm = fast_moe_permute(x_2d, tok_ids, inv_order, k)
     fc2_out = moe_layer.experts(x_perm, offs)
     out = fast_moe_unpermute_weighted(fc2_out, probs, inv_order, k)
+
+    # 5. Optional Shared Expert (DeepSeekMoE style, reusing Megatron's SharedExpertMLP)
+    if moe_layer.use_shared_expert:
+        shared_out = moe_layer.shared_experts(hidden_states)
+        out = out + shared_out.reshape(-1, H)
 
     return out.reshape(orig_shape), None

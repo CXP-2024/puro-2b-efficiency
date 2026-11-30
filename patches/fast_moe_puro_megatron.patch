@@ -144,7 +144,7 @@ index 5a46f8d3d..8282ceef2 100644
      kwargs["qkv_split_shapes"] = _get_qkv_split_shapes(model_config)
      kwargs["pg_collection"] = pg_collection
 diff --git a/megatron/core/transformer/moe/moe_layer.py b/megatron/core/transformer/moe/moe_layer.py
-index 5cfea1e8a..3ed165c6d 100644
+index 5cfea1e8a..f7b084616 100644
 --- a/megatron/core/transformer/moe/moe_layer.py
 +++ b/megatron/core/transformer/moe/moe_layer.py
 @@ -2,6 +2,7 @@
@@ -155,7 +155,7 @@ index 5cfea1e8a..3ed165c6d 100644
  from abc import ABC, abstractmethod
  from dataclasses import dataclass
  from typing import Optional, Protocol, Union
-@@ -219,13 +220,25 @@ class MoELayer(BaseMoELayer):
+@@ -219,13 +220,24 @@ class MoELayer(BaseMoELayer):
                  f"Unsupported token dispatcher type: {config.moe_token_dispatcher_type}"
              )
  
@@ -170,7 +170,6 @@ index 5cfea1e8a..3ed165c6d 100644
 +            os.environ.get("PURO_FAST_MOE", "0") == "1"
 +            and utils.get_pg_size(self.ep_group) == 1
 +            and utils.get_pg_size(self.attn_tp_group) == 1
-+            and not self.use_shared_expert
 +            and not self.config.moe_latent_size
          )
 +        if self.use_fast_moe:
@@ -187,7 +186,7 @@ index 5cfea1e8a..3ed165c6d 100644
  
          # Initialize shared experts
          if self.use_shared_expert:
-@@ -385,6 +398,11 @@ class MoELayer(BaseMoELayer):
+@@ -385,6 +397,11 @@ class MoELayer(BaseMoELayer):
          if padding_mask is not None:
              padding_mask = padding_mask.transpose(0, 1).bool()
  
@@ -199,3 +198,99 @@ index 5cfea1e8a..3ed165c6d 100644
          # MoE forward: route -> dispatch -> compute -> combine
          def custom_forward(hidden_states, intermediate_tensors=None, padding_mask=None):
              try:
+diff --git a/pretrain_gpt.py b/pretrain_gpt.py
+index bdc2b417e..05cb8b8d0 100644
+--- a/pretrain_gpt.py
++++ b/pretrain_gpt.py
+@@ -380,6 +380,49 @@ class CustomGPTDataset:
+         )
+ 
+         self.cur_file_idx = -1
++        self.stripe_width = int(os.environ.get("PURO_STRIPE_SHUFFLE", "0"))
++        self.stripe_seed = int(os.environ.get("PURO_STRIPE_SEED", "42"))
++        self._stripe_cur_group = -1
++        self._stripe_mmaps = []
++        self._stripe_lens = []
++        if self.stripe_width > 0 and len(self.file_list) > 1:
++            rng = np.random.RandomState(self.stripe_seed)
++            n_files = len(self.file_list)
++            perm = rng.permutation(n_files)
++            self._stripe_files = [self.file_list[i] for i in perm]
++            self._stripe_file_lens = [int(self.file_len_list[i]) for i in perm]
++            # For train (many shards, all full except possibly 1 tail shard), keep full stripes
++            # of uniform shard length so consecutive samples round-robin across S random shards.
++            # For small valid sets (n_files <= stripe_width), interleave ALL shards directly.
++            if n_files <= self.stripe_width:
++                self._stripe_mode = "valid_interleave"
++                self._stripe_eff_width = n_files
++            else:
++                self._stripe_mode = "train_stripes"
++                self._stripe_eff_width = self.stripe_width
++                max_len = max(self._stripe_file_lens)
++                full_pairs = [
++                    (f, l)
++                    for f, l in zip(self._stripe_files, self._stripe_file_lens)
++                    if l == max_len
++                ]
++                n_groups = len(full_pairs) // self._stripe_eff_width
++                if n_groups > 0:
++                    full_pairs = full_pairs[: n_groups * self._stripe_eff_width]
++                    self._stripe_files = [f for f, _ in full_pairs]
++                    self._stripe_file_lens = [l for _, l in full_pairs]
++                    self._stripe_shard_len = max_len
++                    self._stripe_group_samples = self._stripe_eff_width * max_len
++                    self.real_size = n_groups * self._stripe_group_samples
++                    self.size = self.real_size + self.sample_index_offset
++                else:
++                    self._stripe_mode = "valid_interleave"
++                    self._stripe_eff_width = n_files
++            print_rank_0(
++                f"=== {self.__class__.__name__} PURO_STRIPE_SHUFFLE={self.stripe_width} "
++                f"mode={self._stripe_mode} eff_width={self._stripe_eff_width} "
++                f"shards={len(self._stripe_files)} real_size={self.real_size:,} ==="
++            )
+ 
+     def __len__(self):
+         return self.size
+@@ -390,7 +433,41 @@ class CustomGPTDataset:
+             idx -= self.sample_index_offset
+         return idx % self.real_size
+ 
++    def _get_stripe_sample(self, idx):
++        idx = self._logical_to_real_idx(idx)
++        if self._stripe_mode == "valid_interleave":
++            if self._stripe_cur_group != 0:
++                self._stripe_cur_group = 0
++                self._stripe_mmaps = [
++                    np.load(os.path.join(self.dirname, f), mmap_mode='r')
++                    for f in self._stripe_files
++                ]
++                self._stripe_lens = self._stripe_file_lens
++            slot = idx % self._stripe_eff_width
++            row = (idx // self._stripe_eff_width) % self._stripe_lens[slot]
++            return self._stripe_mmaps[slot][row]
++
++        group = idx // self._stripe_group_samples
++        rem = idx % self._stripe_group_samples
++        if group != self._stripe_cur_group:
++            self._stripe_cur_group = group
++            start = group * self._stripe_eff_width
++            end = start + self._stripe_eff_width
++            self._stripe_mmaps = [
++                np.load(os.path.join(self.dirname, f), mmap_mode='r')
++                for f in self._stripe_files[start:end]
++            ]
++            print_rank_0(
++                f"=== {self.__class__.__name__} loaded stripe group {group} "
++                f"({self._stripe_eff_width} shuffled shards) for real sample {idx:,} ==="
++            )
++        slot = rem % self._stripe_eff_width
++        row = rem // self._stripe_eff_width
++        return self._stripe_mmaps[slot][row]
++
+     def _get_sequential_sample(self, idx):
++        if self.stripe_width > 0 and len(self.file_list) > 1:
++            return self._get_stripe_sample(idx)
+         logical_idx = idx
+         idx = self._logical_to_real_idx(idx)
+         new_cur_file_idx = self.cur_file_idx
