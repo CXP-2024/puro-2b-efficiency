@@ -199,10 +199,10 @@ index 5cfea1e8a..f7b084616 100644
          def custom_forward(hidden_states, intermediate_tensors=None, padding_mask=None):
              try:
 diff --git a/pretrain_gpt.py b/pretrain_gpt.py
-index bdc2b417e..05cb8b8d0 100644
+index bdc2b417e..01b637bf6 100644
 --- a/pretrain_gpt.py
 +++ b/pretrain_gpt.py
-@@ -380,6 +380,49 @@ class CustomGPTDataset:
+@@ -380,6 +380,105 @@ class CustomGPTDataset:
          )
  
          self.cur_file_idx = -1
@@ -227,11 +227,67 @@ index bdc2b417e..05cb8b8d0 100644
 +                self._stripe_mode = "train_stripes"
 +                self._stripe_eff_width = self.stripe_width
 +                max_len = max(self._stripe_file_lens)
-+                full_pairs = [
-+                    (f, l)
-+                    for f, l in zip(self._stripe_files, self._stripe_file_lens)
-+                    if l == max_len
-+                ]
++                dom_weights_s = os.environ.get("PURO_DOMAIN_WEIGHTS", "").strip()
++                dom_map_p = os.environ.get(
++                    "PURO_DOMAIN_MAP",
++                    os.path.join(os.environ.get("PURO_PROJECT_ROOT", os.path.expanduser("~/projects/puro")), "results/phase1_domain_map.json"),
++                )
++                if dom_weights_s and n_files > 5000 and os.path.exists(dom_map_p):
++                    with open(dom_map_p, "r") as _df:
++                        _dmap = json.load(_df)
++                    _ranges = _dmap["train_shard_ranges"]
++                    _raw_w = {}
++                    for _tok in dom_weights_s.split(","):
++                        if ":" in _tok:
++                            _k, _v = _tok.split(":", 1)
++                            _raw_w[_k.strip()] = float(_v.strip())
++                    _wsum = sum(_raw_w.values())
++                    _doms = [d for d in _raw_w if d in _ranges and _raw_w[d] > 0]
++                    _W = self._stripe_eff_width
++                    # Largest-remainder integer slot allocation per stripe of width W
++                    _exact = {d: _W * (_raw_w[d] / _wsum) for d in _doms}
++                    _slots = {d: int(_exact[d]) for d in _doms}
++                    _rem = _W - sum(_slots.values())
++                    for _d in sorted(_doms, key=lambda d: _exact[d] - _slots[d], reverse=True)[:_rem]:
++                        _slots[_d] += 1
++                    # Build per-domain shuffled pools of full-length shards
++                    _pools = {}
++                    _cursors = {}
++                    for _d in _doms:
++                        _idxs = []
++                        for _lo, _hi in _ranges[_d]:
++                            for _si in range(int(_lo), min(int(_hi), n_files)):
++                                if int(self.file_len_list[_si]) == max_len:
++                                    _idxs.append(_si)
++                        _pools[_d] = rng.permutation(_idxs).tolist()
++                        _cursors[_d] = 0
++                    _n_groups = int(os.environ.get("PURO_DOMAIN_STRIPES", "120"))
++                    full_pairs = []
++                    for _g in range(_n_groups):
++                        _grp = []
++                        for _d in _doms:
++                            _pool = _pools[_d]
++                            _c = _cursors[_d]
++                            for _ in range(_slots[_d]):
++                                _si = _pool[_c % len(_pool)]
++                                _c += 1
++                                if _c % len(_pool) == 0:
++                                    _pool = rng.permutation(_pool).tolist()
++                                    _pools[_d] = _pool
++                                _grp.append((self.file_list[_si], max_len))
++                            _cursors[_d] = _c
++                        _ord = rng.permutation(len(_grp))
++                        full_pairs.extend([_grp[_j] for _j in _ord])
++                    print_rank_0(
++                        f"=== {self.__class__.__name__} PURO_DOMAIN_WEIGHTS active: "
++                        f"slots/{_W}={_slots} stripes={_n_groups} ==="
++                    )
++                else:
++                    full_pairs = [
++                        (f, l)
++                        for f, l in zip(self._stripe_files, self._stripe_file_lens)
++                        if l == max_len
++                    ]
 +                n_groups = len(full_pairs) // self._stripe_eff_width
 +                if n_groups > 0:
 +                    full_pairs = full_pairs[: n_groups * self._stripe_eff_width]
@@ -252,7 +308,7 @@ index bdc2b417e..05cb8b8d0 100644
  
      def __len__(self):
          return self.size
-@@ -390,7 +433,41 @@ class CustomGPTDataset:
+@@ -390,7 +489,41 @@ class CustomGPTDataset:
              idx -= self.sample_index_offset
          return idx % self.real_size
  

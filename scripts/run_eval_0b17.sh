@@ -74,6 +74,15 @@ case "$EXP" in
     NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
     EXTRA_ARGS+=(--num-experts 15 --moe-ffn-hidden-size 384 --moe-router-topk 1 --moe-shared-expert-intermediate-size 384 "${ALF_COMMON[@]}")
     ;;
+  2b_dense)
+    export PURO_FAST_MOE=0
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    ;;
+  2b_moe_k2)
+    export PURO_FAST_MOE=1
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 "${ALF_COMMON[@]}")
+    ;;
   *)
     echo "Unknown EXP=$EXP" >&2
     exit 2

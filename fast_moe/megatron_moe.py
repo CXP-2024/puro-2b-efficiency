@@ -189,17 +189,32 @@ def fast_moe_layer_forward(moe_layer, hidden_states: torch.Tensor, padding_mask=
     # 2. GPU-only routing indices (8-bit radix sort + fused Triton maps + searchsorted, zero host sync)
     tok_ids, inv_order, counts, offs = compute_routing_indices(topk_idx, E)
 
-    # Accumulate token counts for Megatron's distributed expert_bias update (in finalize_model_grads)
+    # Accumulate token counts for Megatron's distributed expert_bias update (in finalize_model_grads).
+    # Optional DeepSeek-V3 annealing freeze: set PURO_MOE_BIAS_FREEZE_FRAC=0.90 to freeze bias in final 10%.
     if (
         moe_layer.training
         and torch.is_grad_enabled()
         and getattr(cfg, "moe_router_enable_expert_bias", False)
         and moe_layer.router.local_tokens_per_expert is not None
     ):
-        with torch.no_grad():
-            moe_layer.router.local_tokens_per_expert += counts.to(
-                moe_layer.router.local_tokens_per_expert.dtype
-            )
+        bias_frozen = False
+        freeze_frac_s = os.environ.get("PURO_MOE_BIAS_FREEZE_FRAC", "")
+        if freeze_frac_s:
+            try:
+                from megatron.training import get_args as _get_args
+
+                _a = _get_args()
+                if getattr(_a, "train_samples", None) and _a.consumed_train_samples >= int(
+                    float(freeze_frac_s) * _a.train_samples
+                ):
+                    bias_frozen = True
+            except Exception:
+                pass
+        if not bias_frozen:
+            with torch.no_grad():
+                moe_layer.router.local_tokens_per_expert += counts.to(
+                    moe_layer.router.local_tokens_per_expert.dtype
+                )
 
     # 3. Switch/GShard load balancing aux loss (and balance metric tracking even when aux_loss=0)
     aux_coeff = cfg.moe_aux_loss_coeff

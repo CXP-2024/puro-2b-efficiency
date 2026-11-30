@@ -92,8 +92,8 @@ optimizer_args=(
   --layerwise-optimizer-memory-balance
   --overlap-grad-reduce
   --overlap-param-gather
-  --tensor-model-parallel-size 1
-  --pipeline-model-parallel-size 1
+  --tensor-model-parallel-size "${TP_SIZE:-1}"
+  --pipeline-model-parallel-size "${PP_SIZE:-1}"
   --context-parallel-size 1
 )
 
