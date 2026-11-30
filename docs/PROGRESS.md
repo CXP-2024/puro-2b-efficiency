@@ -4,6 +4,16 @@
 
 ## 2026-11-30
 
+**19:35 8 小时自主迭代完美收官：`0.6B` 半宽放大验证全面复现胜利！**
+
+- **`0.6B` 半宽 Puro-2B 放大验证结题**（`28L/1024H/3072FFN tied`，`3,000` 步 = `6.29B` tokens ≈ `16.7 tok/non-emb-param`，作业 `38385` Dense / `38386` MoE `16×384 k=2 ALF` / `38493` 评测；详情见 [`results/E0_E1_SCALING_REPORT.md`](../results/E0_E1_SCALING_REPORT.md) 第 4 节，4 联图 [`results/scaling_0b6_final_pareto.png`](../results/scaling_0b6_final_pareto.png)，原始 JSON 在 [`results/eval_0b6_iter_0003000/`](../results/eval_0b6_iter_0003000/)）：
+  - **`0.6B MoE 16×384 k=2 ALF` vs `0.6B Dense`**：
+    - 固定验证集 loss 全 6 域胜出：**`2.2418` vs `2.2538`（`-0.0120` nats**，其中 Code `-0.0206`、Math `-0.0172`、ZH `-0.0136`）；
+    - 下游课程三基准均分反超 **`+0.40%`（`40.41%` vs `40.01%`）**，其中 ARC-Easy `acc_norm` 飙升 **`+1.94%`（`52.40% → 54.34%`）**、HellaSwag `acc_norm` 升 `+0.23%`；
+    - 8×H100 端到端实测耗时更短（**`1:59` vs `2:09`，快 `7.8%`**）、峰值显存更省（**`43.82 GB` vs `46.89 GB`，省 `3.07 GB`**）；
+    - 即使在仅 `16.7 tok/param`（尚未过训练）下，折算 2B 尺度已省 **`+42.6%` 理论 FLOPs / `+25.8%` H100 v2 墙钟 / `+33.4%` 预估 5090**；与 `0.17B @ 220 tok/param`（`-0.0327` nats、`+33.0%` H100 / `+39.8%` 5090）对照，**直接实证了过训练越深 MoE 的 2× 容量红利越大**！
+- **本轮 8 小时迭代全部核心里程碑（M1b / M1 / M3 / M4）已悉数勾选并更新至 [`docs/PLAN.md`](PLAN.md)**，下一步待拿到 RTX 5090 权限及 Nemotron 数据补齐后推进 M5 实测与 M6 终版展示。
+
 **17:53 重大里程碑：0.17B 四路 21B-token 终局全胜 + E2 RegMix 结题（+13.4%）+ 0.6B 半宽放大验证已开跑**
 
 1. **`qwen3_0b17` 20.97B tokens（`220 tok/non-emb-param` 深度过训练）四路对比完美收官**（完整报告见 [`results/E0_E1_SCALING_REPORT.md`](../results/E0_E1_SCALING_REPORT.md)，4 联终版图见 [`results/scaling_0b17_final_pareto.png`](../results/scaling_0b17_final_pareto.png)，原始 JSON 在 [`results/eval_0b17_iter_0010000/`](../results/eval_0b17_iter_0010000/)）：

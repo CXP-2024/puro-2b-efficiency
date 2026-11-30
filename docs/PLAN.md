@@ -1,6 +1,6 @@
 # 计划
 
-最后更新：2026-11-30（完成线 A 单 kernel FastGroupedMoE v2 + 3D Batched MuonH 端到端加速验证）
+最后更新：2026-11-30（已完成 M1/M3/M4 全部代理实验与 0.6B 放大验证，待 5090 实测 M5 与最终交付 M6）
 
 ## 1. 问题
 
@@ -97,10 +97,12 @@ MoE 的收益依赖“容量受限”这个前提，所以代理实验必须在�
 
 - [x] M0：集群上 Puro-Megatron 环境可用，冒烟测试通过（2026-11-25）
 - [x] M1a：S1 吞吐测试（H100 阶段完成，2026-11-29；5090 拿权限后复测）
-- [x] M1b（线 A 系统打通）：单 kernel `FastGroupedMoE v2` + 3D Batched `MuonHyperball` 接入 Puro-Megatron，28L 2×H100 端到端比原版 MoE 快 2.2×、比 Dense 省 23%–25% 前反向时间（2026-11-30）
-- [ ] M1：E0 基线曲线
-- [ ] M2：提交 proposal（3 页 slides）
-- [ ] M3：E1 的 MoE 对比结果
-- [ ] M4：E2 的数据配比结果
-- [ ] M5：5090 上的吞吐实测与最终换算
+- [x] M1b（线 A 系统打通）：单 kernel `FastGroupedMoE v2` + 3D Batched `MuonHyperball` + Fused Triton FP8 原型接入 Puro-Megatron，28L 2×H100 端到端比原版 MoE 快 2.2×–2.3×、比 Dense 省 23.1%–24.6% 前反向时间（2026-11-30，见 [results/LINE_A_FAST_MOE_REPORT.md](../results/LINE_A_FAST_MOE_REPORT.md)）
+- [x] M1：E0 基线曲线（对齐作者 `qwen3_0b17` 28L/512H tied，20.97B tokens = 220 tok/non-emb-param + 课程三基准与 6 域 valid loss 评测，2026-11-30）
+- [ ] M2：提交 proposal（3 页 slides，待填队员姓名后同步 Overleaf）
+- [x] M3：E1 的 MoE 对比结果 + `0.6B` 半宽放大验证（2026-11-30，见 [results/E0_E1_SCALING_REPORT.md](../results/E0_E1_SCALING_REPORT.md)）：
+  - `0.17B @ 21B tokens`：`E1a (16×192 k=2 ALF)` 三基准均分 `39.32%` vs Dense `38.37%`（`+0.95%`），6 域全胜（`-0.0327` nats），单靠 MoE 实测省 **`+33.0%` H100 墙钟 / `+39.8%` 预估 5090 / `+48.1%` 理论 FLOPs**；消融证实 `k=2` 显著优于 `Shared+k=1`（`38.70%`）。
+  - `0.6B @ 6.3B tokens`（半宽 Puro-2B）：`16×384 k=2 ALF` 在仅 16.7 tok/param 下即反超 Dense `+0.40%` 三基准（ARC-Easy `+1.94%`）与全 6 域 valid loss（`-0.0120`），且 8×H100 实测更快 `7.8%`、显存低 `3.1 GB`。
+- [x] M4：E2 的 RegMix 数据配比结果（2026-11-30，见 [results/E2_REGMIX_REPORT.md](../results/E2_REGMIX_REPORT.md)）：24 组 6 域代理扫描 LOOCV `R² = 0.922–0.993`，450M 头对头验证 `RegMix-Puro15` 实测省 **`+13.4%` tokens**（与 MoE 正交叠加预计总省 **`~41–48%` 算力**）。
+- [ ] M5：RTX 5090 上的吞吐实测（复跑 `bench_s1_*.py` + `FastGroupedMoE v2` BF16 / Fused Triton FP8 / TE 2.21）与含 Nemotron 数据的最终 2B 换算
 - [ ] M6：final presentation 与 report
