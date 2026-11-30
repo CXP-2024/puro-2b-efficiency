@@ -61,6 +61,18 @@ def add_eval_args(parser):
         default="/cfs/datasets/course-llm-eval",
     )
     group.add_argument(
+        "--eval-extra-root",
+        type=str,
+        default=os.path.expanduser("~/projects/puro/eval_data"),
+        help="Dir containing arc_challenge/piqa/winogrande/mmlu/ceval JSONL files",
+    )
+    group.add_argument(
+        "--eval-soup-steps",
+        type=str,
+        default=None,
+        help="Optional comma-separated checkpoint steps to weight-average in memory (Puro-2B soup)",
+    )
+    group.add_argument(
         "--eval-tokenizer-path",
         type=str,
         default="/cfs/datasets/puro/tokenizer/tokenizer.json",
@@ -559,6 +571,240 @@ def eval_valid_per_domain(
     return results
 
 
+@torch.no_grad()
+def score_single_token_choices_packed(
+    model: torch.nn.Module,
+    prompt_ids_list: Sequence[List[int]],
+    choice_token_ids: Sequence[int],
+    seq_len: int,
+    eos_id: int,
+    pack_rows: int = 4,
+) -> np.ndarray:
+    """Fast 1-pass scoring for MMLU/C-Eval: returns [N, num_choices] log-probs at last prompt token."""
+    n = len(prompt_ids_list)
+    k = len(choice_token_ids)
+    out_scores = np.zeros((n, k), dtype=np.float64)
+    device = torch.cuda.current_device()
+    choice_t = torch.tensor(choice_token_ids, dtype=torch.long, device=device)
+
+    order = sorted(range(n), key=lambda idx: len(prompt_ids_list[idx]), reverse=True)
+    rows_tokens: List[List[int]] = []
+    rows_pos: List[List[int]] = []
+    rows_seg_lens: List[List[int]] = []
+    rows_meta: List[List[Tuple[int, int, int]]] = []  # (off, item_idx, L)
+
+    cur_tok: List[int] = []
+    cur_pos: List[int] = []
+    cur_segs: List[int] = []
+    cur_meta: List[Tuple[int, int, int]] = []
+
+    def flush_row():
+        nonlocal cur_tok, cur_pos, cur_segs, cur_meta
+        if not cur_tok:
+            return
+        rem = seq_len - len(cur_tok)
+        if rem > 0:
+            cur_tok.extend([eos_id] * rem)
+            cur_pos.extend(range(rem))
+            cur_segs.append(rem)
+        rows_tokens.append(cur_tok)
+        rows_pos.append(cur_pos)
+        rows_seg_lens.append(cur_segs)
+        rows_meta.append(cur_meta)
+        cur_tok, cur_pos, cur_segs, cur_meta = [], [], [], []
+
+    for idx in order:
+        ids = prompt_ids_list[idx]
+        if len(ids) > seq_len:
+            ids = ids[-seq_len:]
+        L = len(ids)
+        if len(cur_tok) + L > seq_len:
+            flush_row()
+        off = len(cur_tok)
+        cur_tok.extend(ids)
+        cur_pos.extend(range(L))
+        cur_segs.append(L)
+        cur_meta.append((off, idx, L))
+    flush_row()
+
+    for r0 in range(0, len(rows_tokens), pack_rows):
+        r1 = min(r0 + pack_rows, len(rows_tokens))
+        B = r1 - r0
+        tok_t = torch.tensor(rows_tokens[r0:r1], dtype=torch.long, device=device)
+        pos_t = torch.tensor(rows_pos[r0:r1], dtype=torch.long, device=device)
+        cu_list = [0]
+        max_seg = 1
+        for r in range(r0, r1):
+            for seg_l in rows_seg_lens[r]:
+                cu_list.append(cu_list[-1] + seg_l)
+                if seg_l > max_seg:
+                    max_seg = seg_l
+        cu_t = torch.tensor(cu_list, dtype=torch.int32, device=device)
+        packed = PackedSeqParams(
+            cu_seqlens_q=cu_t,
+            cu_seqlens_kv=cu_t,
+            max_seqlen_q=max_seg,
+            max_seqlen_kv=max_seg,
+            qkv_format="thd",
+        )
+        with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+            logits = model(
+                input_ids=tok_t,
+                position_ids=pos_t,
+                attention_mask=None,
+                packed_seq_params=packed,
+            )
+        if logits.dim() == 3 and logits.shape[0] != B and logits.shape[1] == B:
+            logits = logits.transpose(0, 1).contiguous()
+        elif logits.dim() == 3 and logits.shape[0] == 1 and logits.shape[1] == B * seq_len:
+            logits = logits.view(B, seq_len, -1)
+        elif logits.dim() == 2 and logits.shape[0] == B * seq_len:
+            logits = logits.view(B, seq_len, -1)
+
+        for bi, r in enumerate(range(r0, r1)):
+            row_logits = logits[bi]
+            for off, item_idx, L in rows_meta[r]:
+                last_log = row_logits[off + L - 1].float()
+                lp = F.log_softmax(last_log, dim=-1).index_select(0, choice_t)
+                out_scores[item_idx] = lp.cpu().numpy()
+
+    return out_scores
+
+
+def eval_arc_challenge(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "arc_challenge.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    items, meta = [], []
+    for r in rows:
+        ctx = f"Question: {r['question']}\nAnswer:"
+        texts = r["choices"]["text"]
+        gold = r["choices"]["label"].index(r["answerKey"])
+        s0 = len(items)
+        clens = []
+        for c_text in texts:
+            items.append(encode_pair(tok, ctx, f" {c_text}", seq_len))
+            clens.append(max(1, len(c_text)))
+        meta.append((s0, gold, clens))
+    lps, _ = score_sequences_packed(model, items, seq_len, eos_id, pack_rows=pack_rows)
+    c_raw = c_norm = 0
+    for s0, gold, clens in meta:
+        sc = lps[s0 : s0 + len(clens)]
+        sc_n = [sc[i] / clens[i] for i in range(len(clens))]
+        c_raw += int(int(np.argmax(sc)) == gold)
+        c_norm += int(int(np.argmax(sc_n)) == gold)
+    n = len(meta)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(c_raw / n, 6), "acc_norm": round(c_norm / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[ARC-Challenge] n={n}  acc={res['acc']*100:.2f}%  acc_norm={res['acc_norm']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_piqa(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "piqa.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    items, meta = [], []
+    for r in rows:
+        ctx = f"Question: {r['goal']}\nAnswer:"
+        sols = [r["sol1"], r["sol2"]]
+        gold = int(r["label"])
+        s0 = len(items)
+        clens = []
+        for s in sols:
+            items.append(encode_pair(tok, ctx, f" {s}", seq_len))
+            clens.append(max(1, len(s)))
+        meta.append((s0, gold, clens))
+    lps, _ = score_sequences_packed(model, items, seq_len, eos_id, pack_rows=pack_rows)
+    c_raw = c_norm = 0
+    for s0, gold, clens in meta:
+        sc = lps[s0 : s0 + 2]
+        sc_n = [sc[0] / clens[0], sc[1] / clens[1]]
+        c_raw += int(int(np.argmax(sc)) == gold)
+        c_norm += int(int(np.argmax(sc_n)) == gold)
+    n = len(meta)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(c_raw / n, 6), "acc_norm": round(c_norm / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[PIQA] n={n}  acc={res['acc']*100:.2f}%  acc_norm={res['acc_norm']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_winogrande(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "winogrande.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    items, golds = [], []
+    for r in rows:
+        idx_u = r["sentence"].index("_")
+        pre = r["sentence"][:idx_u]
+        post = r["sentence"][idx_u + 1 :]
+        for opt in (r["option1"], r["option2"]):
+            items.append(encode_pair(tok, (pre + opt).strip(), post, seq_len))
+        golds.append(int(r["answer"]) - 1)
+    lps, _ = score_sequences_packed(model, items, seq_len, eos_id, pack_rows=pack_rows)
+    correct = sum(int(int(np.argmax(lps[2 * i : 2 * i + 2])) == g) for i, g in enumerate(golds))
+    n = len(golds)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(correct / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[WinoGrande] n={n}  acc={res['acc']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_mmlu(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "mmlu.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    choice_ids = [tok.encode(f" {ch}", add_special_tokens=False).ids[0] for ch in ("A", "B", "C", "D")]
+    prompts, golds = [], []
+    for r in rows:
+        c = r["choices"]
+        p_txt = f"{r['question'].strip()}\nA. {c[0]}\nB. {c[1]}\nC. {c[2]}\nD. {c[3]}\nAnswer:"
+        prompts.append(tok.encode(p_txt, add_special_tokens=False).ids)
+        golds.append(int(r["answer"]))
+    scores = score_single_token_choices_packed(model, prompts, choice_ids, seq_len, eos_id, pack_rows=pack_rows)
+    preds = np.argmax(scores, axis=1)
+    correct = int(np.sum(preds == np.array(golds)))
+    n = len(golds)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(correct / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[MMLU 0-shot] n={n}  acc={res['acc']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_ceval(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "ceval.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    choice_ids = [tok.encode(ch, add_special_tokens=False).ids[0] for ch in ("A", "B", "C", "D")]
+    prompts, golds = [], []
+    for r in rows:
+        c = r["choices"]
+        p_txt = (
+            f"以下是单项选择题，请直接给出正确答案的选项。\n"
+            f"题目：{r['question'].strip()}\nA. {c[0]}\nB. {c[1]}\nC. {c[2]}\nD. {c[3]}\n答案："
+        )
+        prompts.append(tok.encode(p_txt, add_special_tokens=False).ids)
+        golds.append(int(r["answer"]))
+    scores = score_single_token_choices_packed(model, prompts, choice_ids, seq_len, eos_id, pack_rows=pack_rows)
+    preds = np.argmax(scores, axis=1)
+    correct = int(np.sum(preds == np.array(golds)))
+    n = len(golds)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(correct / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[C-Eval 0-shot ZH] n={n}  acc={res['acc']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
 def main():
     initialize_megatron(
         extra_args_provider=add_eval_args,
@@ -568,7 +814,33 @@ def main():
 
     model_list = get_model(partial(model_provider, gpt_builder), wrap_with_ddp=False)
     iteration = 0
-    if args.load is not None:
+    if args.load is not None and args.eval_soup_steps:
+        steps = [int(s.strip()) for s in args.eval_soup_steps.split(",") if s.strip()]
+        print_rank_0(f"[EVAL SOUP] Averaging {len(steps)} checkpoints: {steps} from {args.load}")
+        avg_sd = None
+        orig_dtypes = {}
+        for idx, st in enumerate(steps):
+            args.ckpt_step = st
+            it_loaded, _ = load_checkpoint(model_list, None, None)
+            iteration = it_loaded
+            sd = model_list[0].state_dict()
+            if avg_sd is None:
+                avg_sd = {}
+                for k, v in sd.items():
+                    if torch.is_tensor(v) and v.is_floating_point():
+                        avg_sd[k] = v.detach().float().clone()
+                        orig_dtypes[k] = v.dtype
+                    else:
+                        avg_sd[k] = v.detach().clone() if torch.is_tensor(v) else v
+            else:
+                for k, v in sd.items():
+                    if k in orig_dtypes:
+                        avg_sd[k].add_(v.detach().float())
+        for k, dt in orig_dtypes.items():
+            avg_sd[k] = (avg_sd[k] / float(len(steps))).to(dt)
+        model_list[0].load_state_dict(avg_sd, strict=False)
+        print_rank_0(f"[EVAL SOUP] Loaded {len(steps)}-checkpoint weight average cleanly!")
+    elif args.load is not None:
         iteration, _ = load_checkpoint(model_list, None, None)
         print_rank_0(f"[EVAL] Loaded checkpoint from {args.load} (iteration={iteration})")
     else:
@@ -589,6 +861,7 @@ def main():
         "label": args.eval_label,
         "checkpoint": args.load,
         "iteration": int(iteration),
+        "soup_steps": args.eval_soup_steps,
         "fast_moe": os.environ.get("PURO_FAST_MOE", "0"),
         "tasks": {},
     }
@@ -596,6 +869,10 @@ def main():
     if "arc_easy" in tasks:
         out["tasks"]["arc_easy"] = eval_arc_easy(
             model, tok, args.eval_dataset_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "arc_challenge" in tasks:
+        out["tasks"]["arc_challenge"] = eval_arc_challenge(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
         )
     if "hellaswag" in tasks:
         out["tasks"]["hellaswag"] = eval_hellaswag(
@@ -605,19 +882,49 @@ def main():
         out["tasks"]["lambada_openai"] = eval_lambada_openai(
             model, tok, args.eval_dataset_root, seq_len, eos_id, args.eval_pack_rows
         )
+    if "piqa" in tasks:
+        out["tasks"]["piqa"] = eval_piqa(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "winogrande" in tasks:
+        out["tasks"]["winogrande"] = eval_winogrande(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "mmlu" in tasks:
+        out["tasks"]["mmlu"] = eval_mmlu(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "ceval" in tasks:
+        out["tasks"]["ceval"] = eval_ceval(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
 
-    # Headline 3-benchmark average (ARC-Easy acc_norm, HellaSwag acc_norm, LAMBADA acc)
+    # Headline 3-benchmark average (course benchmarks) & all-task average (up to 8 Puro-2B benchmarks!)
     tdict = out["tasks"]
-    headline_vals = []
-    if "arc_easy" in tdict:
-        headline_vals.append(tdict["arc_easy"]["acc_norm"])
-    if "hellaswag" in tdict:
-        headline_vals.append(tdict["hellaswag"]["acc_norm"])
-    if "lambada_openai" in tdict:
-        headline_vals.append(tdict["lambada_openai"]["acc"])
-    if headline_vals:
-        out["avg_3bench"] = round(sum(headline_vals) / len(headline_vals), 6)
+    h3 = []
+    for k, m in [("arc_easy", "acc_norm"), ("hellaswag", "acc_norm"), ("lambada_openai", "acc")]:
+        if k in tdict:
+            h3.append(tdict[k][m])
+    if h3:
+        out["avg_3bench"] = round(sum(h3) / len(h3), 6)
         print_rank_0(f"[AVG 3-BENCH] {out['avg_3bench']*100:.2f}%")
+
+    hall = []
+    for k, m in [
+        ("arc_easy", "acc_norm"),
+        ("arc_challenge", "acc_norm"),
+        ("hellaswag", "acc_norm"),
+        ("lambada_openai", "acc"),
+        ("piqa", "acc_norm"),
+        ("winogrande", "acc"),
+        ("mmlu", "acc"),
+        ("ceval", "acc"),
+    ]:
+        if k in tdict:
+            hall.append(tdict[k][m])
+    if hall:
+        out["avg_all"] = round(sum(hall) / len(hall), 6)
+        print_rank_0(f"[AVG {len(hall)}-BENCH] {out['avg_all']*100:.2f}%")
 
     if args.eval_valid_npy:
         out["valid_loss"] = eval_valid_per_domain(
