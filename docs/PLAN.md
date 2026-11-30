@@ -1,6 +1,6 @@
 # 计划
 
-最后更新：2026-11-29（按 H100 S1 实测吞吐与精确 FLOPs 报告修订）
+最后更新：2026-11-30（完成线 A 单 kernel FastGroupedMoE v2 + 3D Batched MuonH 端到端加速验证）
 
 ## 1. 问题
 
@@ -97,6 +97,7 @@ MoE 的收益依赖“容量受限”这个前提，所以代理实验必须在�
 
 - [x] M0：集群上 Puro-Megatron 环境可用，冒烟测试通过（2026-11-25）
 - [x] M1a：S1 吞吐测试（H100 阶段完成，2026-11-29；5090 拿权限后复测）
+- [x] M1b（线 A 系统打通）：单 kernel `FastGroupedMoE v2` + 3D Batched `MuonHyperball` 接入 Puro-Megatron，28L 2×H100 端到端比原版 MoE 快 2.2×、比 Dense 省 23%–25% 前反向时间（2026-11-30）
 - [ ] M1：E0 基线曲线
 - [ ] M2：提交 proposal（3 页 slides）
 - [ ] M3：E1 的 MoE 对比结果

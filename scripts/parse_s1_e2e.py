@@ -104,12 +104,21 @@ def main():
     args = ap.parse_args()
 
     summary = parse_log(args.log_path.read_text(encoding="utf-8", errors="replace"))
-    dense_ms = {r["precision"]: r["med_iter_ms"] for r in summary if r["case"].startswith("dense_") and r["med_iter_ms"]}
+
+    def base_key(r):
+        mbs = "mbs4" if "mbs4" in r["case"] else "mbs2"
+        return (r["precision"], mbs)
+
+    dense_ms = {}
+    for r in summary:
+        if r["case"].startswith("dense_") and r["med_iter_ms"]:
+            dense_ms[base_key(r)] = r["med_iter_ms"]
+            dense_ms.setdefault((r["precision"], "any"), r["med_iter_ms"])
 
     print("| Case | Prec | Params(blk) | Iter (ms) | Rel vs Dense | TFLOP/s/GPU | Fwd (ms) | Bwd (ms) | Opt (ms) | Peak Mem (GB) | Last Loss | RC |")
     print("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
     for r in summary:
-        base = dense_ms.get(r["precision"])
+        base = dense_ms.get(base_key(r)) or dense_ms.get((r["precision"], "any"))
         rel = f"{r['med_iter_ms'] / base:.2f}x" if (r["med_iter_ms"] and base) else "-"
         t = r["timers_ms"]
         print(

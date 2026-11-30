@@ -9,4 +9,4 @@ export PATH=$CUDA_HOME/bin:$PATH
 # in the search path makes the CUDA 12 one unloadable for this environment.
 export LD_LIBRARY_PATH=$HOME/venvs/puro/block_cuda12:$CUDA_HOME/lib64:${LD_LIBRARY_PATH:-}
 export PURO_MEGATRON_ROOT=$HOME/projects/puro/Puro-Megatron
-export PYTHONPATH=$PURO_MEGATRON_ROOT:${PYTHONPATH:-}
+export PYTHONPATH=$HOME/projects/puro:$PURO_MEGATRON_ROOT:${PYTHONPATH:-}

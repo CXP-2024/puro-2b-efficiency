@@ -2,6 +2,41 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-11-30
+
+**集群公共数据更新（`/cfs/datasets/puro` 正式发布）**
+
+- 吕凯风老师昨晚作业 `37405` 已完成，正式发布 **`/cfs/datasets/puro/`**（`TRAIN_DATA_PATH=/cfs/datasets/puro/train`，`VALID_DATA_PATH=/cfs/datasets/puro/valid`，可追加 `/phase1` 或 `/phase2`）：
+  - 收录 `thu-pacman/Puro-2B` 全部 388 个公开 Parquet（合计 **627.8B tokens / 2.51 TB**，其中 `phase1/train` 205.1B、`phase2/train` 422.1B，1/1000 划为 `valid`）。
+  - 另外 4 个受上游版权限制的 Nemotron 组件（合计 749.45B）在 HF 仓库中仅含占位 README；老师已在群里与作者核对 `preselect_score` 与随机采样细节，并准备补齐到 `/cfs/datasets/puro/nemotron`。
+  - 注意：公开分片按 Parquet 相对路径排序，跑 E0/E1 代理实验时需确认 dataloader 全局 shuffle 或数据混合方式。
+
+**线 A 完成：单 kernel `FastGroupedMoE v2` + 3D Batched `MuonHyperball` 接入 Puro-Megatron 并跑出真实 28 层端到端加速**
+
+完整报告见 [results/LINE_A_FAST_MOE_REPORT.md](../results/LINE_A_FAST_MOE_REPORT.md)，代码在 [`fast_moe/`](../fast_moe/)，极简可逆补丁（72 行，仅 `PURO_FAST_MOE=1` 激活）在 [`patches/fast_moe_puro_megatron.patch`](../patches/fast_moe_puro_megatron.patch) 并已应用到集群 `~/projects/puro/Puro-Megatron`。
+
+1. **核心实现**：
+   - 零同步 GPU 路由（8-bit `torch.sort` + 融合 Triton `_order_to_maps_kernel` + `torch.searchsorted` + `torch.diff`，彻底替换会每层强制 `cudaStreamSynchronize` 的 `torch.bincount`，经 `torch.cuda.set_sync_debug_mode("error")` 验证零同步）。
+   - 零原子操作 Triton permute / weighted unpermute / SwiGLU + 单 kernel `torch._grouped_mm`（3D 权重 `(E, out, in)` 零拷贝转置），通过 `experts.__call__` 与 router pre-hook 完整兼容 Megatron DDP `--overlap-param-gather` 与 `torch_dist` checkpoint。
+   - 3D Batched `MuonHyperball`：用单次 `torch.bmm`/`baddbmm` 替换 16 次串行 2D Newton-Schulz，按专家独立 `(E, 1, 1)` Hyperball 半径投影（数学严格等价），孤立 NS 提速 **2.88×**，端到端优化器步提速 **2.25×（DP=2，332→147.6 ms）~ 6.3×（1×H100 8L，177.5→28.1 ms）**。
+2. **数值与训练等价验证（jobs `38252`, `38254`）**：
+   - 单元测试（含空专家边界）前反向误差 `<1e-5`（FP32）/ `~4e-3`（BF16），`aux_loss` 精确一致（`0.00`）。
+   - 1×H100 8L/512H `16×192 k=2` 30 步端到端对比：原版 `TEGroupedMLP` val loss `7.2954`（`566.6 ms/iter`），`PURO_FAST_MOE=1` val loss **`7.2908`**（**`220.7 ms/iter`，2.57× 提速**），`torch_dist` checkpoint 保存通过。
+3. **完整 28 层 Puro-2B 2×H100 端到端速度实测（job `38279`，自然路由 + MuonH）**：
+   - 对比原版 `TEGroupedMLP`（`2979.7 ms` BF16 / `3132.4 ms` FP8），`FastGroupedMoE v2` 提速 **2.20×–2.30×**！
+   - `mbs=4`（GPU 计算受限区间）：
+     - **`16×768 k=2` BF16**：`1354.8 ms` vs Dense `1639.9 ms`（**总耗时省 17.4%，前反向省 23.1%**；按生产 DP=12–24 摊薄优化器后约省 **22.7%**）。
+     - **`8×1536 k=1` BF16**：`1355.1 ms`（**前反向省 24.6%**）。
+     - **`16×768 k=3` BF16**：`1468.1 ms`（**总耗时省 10.5%，前反向省 15.0%**）。
+     - **`16×768 k=2` FP8-Attn + BF16-MoE**：`1360.7 ms` vs 全 FP8 Dense `1480.7 ms`（**纯 BF16 专家已反超全 FP8 Dense 8.1% / 前反向省 13.0%**）。
+   - `mbs=2` 在 H100 上因 224 层/步受 Python 启动开销限制（`dense_fp8_mbs2` 同样受此拖累）；但在算力慢 4.7×、计算/带宽比低 2.5× 的 RTX 5090 上启动开销会被 GPU 计算完全隐藏。
+4. **FP8 原生 `_scaled_grouped_mm` 反向探测（job `38280`）**：
+   - 验证了 PyTorch 2.14 原生 FP8 `fwd / dgrad / wgrad`（`wgrad` scale 形状为 1D `(E*K,)` 与 `(E*N,)`）全套可用；同时实测朴素量化开销（`2.2 ms`）大于 H100 上 BF16→FP8 GEMM 收益，需配套融合 Triton 量化核（留作 5090 阶段加分项）。
+
+**下一步**
+
+- 转入 **线 B（M1 + M3）**：在 `/cfs/datasets/puro/train/phase1` 上确认数据 shuffle 行为，敲定 E0/E1 代理模型配置（对齐 `qwen3_0b17` 或 `12L/768H tied`），用 `PURO_FAST_MOE=1` 开跑 E0 Dense 基线与 E1 MoE（`k=2, 3` 及可选 `8×1536`）质量对比！
+
 ## 2026-11-29
 
 **微信群 & 集群数据/参考资产同步**

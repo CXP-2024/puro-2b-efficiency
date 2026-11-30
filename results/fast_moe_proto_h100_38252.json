@@ -1,0 +1,97 @@
+{
+  "gpu": "NVIDIA H100 80GB HBM3",
+  "ns": {
+    "ns_looped_ms": 3.81,
+    "ns_batched_ms": 1.323,
+    "speedup": 2.88,
+    "rel_diff": 0.0009489989215561834
+  },
+  "fp8_wgrad_ok": {
+    "dgrad": true,
+    "wgrad": false
+  },
+  "layers": {
+    "mbs2": {
+      "dense_bf16_ms": 2.959,
+      "dense_bf16_tf": 627.1,
+      "cases": {
+        "moe_16x768_k2": {
+          "ms": 1.74,
+          "tflops": 266.5,
+          "rel_time": 0.588,
+          "rel_tflops": 0.425,
+          "est_model_save_pct": 22.3
+        },
+        "moe_16x768_k3": {
+          "ms": 2.148,
+          "tflops": 323.9,
+          "rel_time": 0.726,
+          "rel_tflops": 0.516,
+          "est_model_save_pct": 14.8
+        },
+        "moe_16x768_k4": {
+          "ms": 2.562,
+          "tflops": 362.1,
+          "rel_time": 0.866,
+          "rel_tflops": 0.577,
+          "est_model_save_pct": 7.3
+        },
+        "moe_8x1536_k1": {
+          "ms": 1.675,
+          "tflops": 276.9,
+          "rel_time": 0.566,
+          "rel_tflops": 0.442,
+          "est_model_save_pct": 23.4
+        },
+        "moe_8x1536_k2": {
+          "ms": 2.392,
+          "tflops": 387.8,
+          "rel_time": 0.809,
+          "rel_tflops": 0.618,
+          "est_model_save_pct": 10.3
+        }
+      }
+    },
+    "mbs4": {
+      "dense_bf16_ms": 5.917,
+      "dense_bf16_tf": 627.2,
+      "cases": {
+        "moe_16x768_k2": {
+          "ms": 2.748,
+          "tflops": 337.6,
+          "rel_time": 0.464,
+          "rel_tflops": 0.538,
+          "est_model_save_pct": 28.9
+        },
+        "moe_16x768_k3": {
+          "ms": 3.574,
+          "tflops": 389.3,
+          "rel_time": 0.604,
+          "rel_tflops": 0.621,
+          "est_model_save_pct": 21.4
+        },
+        "moe_16x768_k4": {
+          "ms": 4.384,
+          "tflops": 423.2,
+          "rel_time": 0.741,
+          "rel_tflops": 0.675,
+          "est_model_save_pct": 14.0
+        },
+        "moe_8x1536_k1": {
+          "ms": 2.562,
+          "tflops": 362.1,
+          "rel_time": 0.433,
+          "rel_tflops": 0.577,
+          "est_model_save_pct": 30.6
+        },
+        "moe_8x1536_k2": {
+          "ms": 4.035,
+          "tflops": 459.8,
+          "rel_time": 0.682,
+          "rel_tflops": 0.733,
+          "est_model_save_pct": 17.2
+        }
+      }
+    }
+  }
+}
