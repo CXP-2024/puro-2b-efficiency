@@ -1,0 +1,319 @@
+{
+  "name": "verify_natural",
+  "weights": {
+    "en_web_edu": 0.3001,
+    "synthetic_edu": 0.1369,
+    "zh_web_edu": 0.2404,
+    "math": 0.0928,
+    "code": 0.0865,
+    "academic_arxiv": 0.1433
+  },
+  "tokens": 449970176,
+  "steps": 6866,
+  "elapsed_s": 1900.84,
+  "val_loss": {
+    "en_web_edu": 3.816028,
+    "synthetic_edu": 2.978528,
+    "zh_web_edu": 4.222097,
+    "math": 2.356212,
+    "code": 2.287139,
+    "academic_arxiv": 2.395493,
+    "balanced_mean": 3.00925,
+    "puro15_weighted": 3.202043,
+    "natural_weighted": 3.327711
+  },
+  "downstream": {
+    "arc_easy_acc": 0.402,
+    "arc_easy_acc_norm": 0.398,
+    "lambada_acc": 0.13,
+    "lambada_nll": 7.89538,
+    "lambada_ppl": 2684.843
+  },
+  "trajectory": [
+    {
+      "step": 381,
+      "tokens": 24969216,
+      "val": {
+        "en_web_edu": 5.701918,
+        "synthetic_edu": 5.340568,
+        "zh_web_edu": 6.699312,
+        "math": 4.288902,
+        "code": 4.832292,
+        "academic_arxiv": 4.206454,
+        "balanced_mean": 5.178241,
+        "puro15_weighted": 5.325098,
+        "natural_weighted": 5.471572
+      }
+    },
+    {
+      "step": 762,
+      "tokens": 49938432,
+      "val": {
+        "en_web_edu": 4.782332,
+        "synthetic_edu": 4.214812,
+        "zh_web_edu": 5.450188,
+        "math": 3.208952,
+        "code": 3.45944,
+        "academic_arxiv": 3.088298,
+        "balanced_mean": 4.034004,
+        "puro15_weighted": 4.224327,
+        "natural_weighted": 4.361996
+      }
+    },
+    {
+      "step": 1143,
+      "tokens": 74907648,
+      "val": {
+        "en_web_edu": 4.514251,
+        "synthetic_edu": 3.866046,
+        "zh_web_edu": 5.115437,
+        "math": 2.963126,
+        "code": 3.113096,
+        "academic_arxiv": 2.909658,
+        "balanced_mean": 3.746936,
+        "puro15_weighted": 3.937376,
+        "natural_weighted": 4.074954
+      }
+    },
+    {
+      "step": 1524,
+      "tokens": 99876864,
+      "val": {
+        "en_web_edu": 4.376662,
+        "synthetic_edu": 3.688595,
+        "zh_web_edu": 4.918,
+        "math": 2.844351,
+        "code": 2.927784,
+        "academic_arxiv": 2.797263,
+        "balanced_mean": 3.592109,
+        "puro15_weighted": 3.78488,
+        "natural_weighted": 3.918749
+      }
+    },
+    {
+      "step": 1905,
+      "tokens": 124846080,
+      "val": {
+        "en_web_edu": 4.277531,
+        "synthetic_edu": 3.561054,
+        "zh_web_edu": 4.808029,
+        "math": 2.758986,
+        "code": 2.799018,
+        "academic_arxiv": 2.722431,
+        "balanced_mean": 3.487841,
+        "puro15_weighted": 3.68112,
+        "natural_weighted": 3.815319
+      }
+    },
+    {
+      "step": 2286,
+      "tokens": 149815296,
+      "val": {
+        "en_web_edu": 4.202278,
+        "synthetic_edu": 3.468248,
+        "zh_web_edu": 4.71535,
+        "math": 2.698815,
+        "code": 2.704582,
+        "academic_arxiv": 2.673688,
+        "balanced_mean": 3.410493,
+        "puro15_weighted": 3.603305,
+        "natural_weighted": 3.737013
+      }
+    },
+    {
+      "step": 2667,
+      "tokens": 174784512,
+      "val": {
+        "en_web_edu": 4.143512,
+        "synthetic_edu": 3.395854,
+        "zh_web_edu": 4.637863,
+        "math": 2.648837,
+        "code": 2.64241,
+        "academic_arxiv": 2.63557,
+        "balanced_mean": 3.350674,
+        "puro15_weighted": 3.543003,
+        "natural_weighted": 3.67536
+      }
+    },
+    {
+      "step": 3048,
+      "tokens": 199753728,
+      "val": {
+        "en_web_edu": 4.09367,
+        "synthetic_edu": 3.328816,
+        "zh_web_edu": 4.580607,
+        "math": 2.591671,
+        "code": 2.579223,
+        "academic_arxiv": 2.599643,
+        "balanced_mean": 3.295605,
+        "puro15_weighted": 3.488196,
+        "natural_weighted": 3.621542
+      }
+    },
+    {
+      "step": 3429,
+      "tokens": 224722944,
+      "val": {
+        "en_web_edu": 4.053227,
+        "synthetic_edu": 3.277408,
+        "zh_web_edu": 4.520417,
+        "math": 2.55534,
+        "code": 2.539687,
+        "academic_arxiv": 2.563501,
+        "balanced_mean": 3.251597,
+        "puro15_weighted": 3.444874,
+        "natural_weighted": 3.575927
+      }
+    },
+    {
+      "step": 3810,
+      "tokens": 249692160,
+      "val": {
+        "en_web_edu": 4.009313,
+        "synthetic_edu": 3.218636,
+        "zh_web_edu": 4.475487,
+        "math": 2.519741,
+        "code": 2.493532,
+        "academic_arxiv": 2.534889,
+        "balanced_mean": 3.2086,
+        "puro15_weighted": 3.401623,
+        "natural_weighted": 3.532505
+      }
+    },
+    {
+      "step": 4191,
+      "tokens": 274661376,
+      "val": {
+        "en_web_edu": 3.975208,
+        "synthetic_edu": 3.167816,
+        "zh_web_edu": 4.418279,
+        "math": 2.486406,
+        "code": 2.45231,
+        "academic_arxiv": 2.505028,
+        "balanced_mean": 3.167508,
+        "puro15_weighted": 3.361784,
+        "natural_weighted": 3.490622
+      }
+    },
+    {
+      "step": 4572,
+      "tokens": 299630592,
+      "val": {
+        "en_web_edu": 3.939343,
+        "synthetic_edu": 3.131948,
+        "zh_web_edu": 4.373309,
+        "math": 2.458332,
+        "code": 2.41237,
+        "academic_arxiv": 2.48374,
+        "balanced_mean": 3.133174,
+        "puro15_weighted": 3.326432,
+        "natural_weighted": 3.455027
+      }
+    },
+    {
+      "step": 4953,
+      "tokens": 324599808,
+      "val": {
+        "en_web_edu": 3.906358,
+        "synthetic_edu": 3.092909,
+        "zh_web_edu": 4.332919,
+        "math": 2.429485,
+        "code": 2.383197,
+        "academic_arxiv": 2.458483,
+        "balanced_mean": 3.100558,
+        "puro15_weighted": 3.293625,
+        "natural_weighted": 3.421254
+      }
+    },
+    {
+      "step": 5334,
+      "tokens": 349569024,
+      "val": {
+        "en_web_edu": 3.882697,
+        "synthetic_edu": 3.058298,
+        "zh_web_edu": 4.2959,
+        "math": 2.412206,
+        "code": 2.35326,
+        "academic_arxiv": 2.438149,
+        "balanced_mean": 3.073418,
+        "puro15_weighted": 3.267275,
+        "natural_weighted": 3.393409
+      }
+    },
+    {
+      "step": 5715,
+      "tokens": 374538240,
+      "val": {
+        "en_web_edu": 3.857723,
+        "synthetic_edu": 3.03192,
+        "zh_web_edu": 4.266717,
+        "math": 2.391438,
+        "code": 2.329099,
+        "academic_arxiv": 2.422668,
+        "balanced_mean": 3.049927,
+        "puro15_weighted": 3.243125,
+        "natural_weighted": 3.369052
+      }
+    },
+    {
+      "step": 6096,
+      "tokens": 399507456,
+      "val": {
+        "en_web_edu": 3.838297,
+        "synthetic_edu": 3.006888,
+        "zh_web_edu": 4.249931,
+        "math": 2.376243,
+        "code": 2.307447,
+        "academic_arxiv": 2.411933,
+        "balanced_mean": 3.03179,
+        "puro15_weighted": 3.224615,
+        "natural_weighted": 3.350939
+      }
+    },
+    {
+      "step": 6477,
+      "tokens": 424476672,
+      "val": {
+        "en_web_edu": 3.826178,
+        "synthetic_edu": 2.98879,
+        "zh_web_edu": 4.230123,
+        "math": 2.365901,
+        "code": 2.296464,
+        "academic_arxiv": 2.401217,
+        "balanced_mean": 3.018112,
+        "puro15_weighted": 3.21133,
+        "natural_weighted": 3.336617
+      }
+    },
+    {
+      "step": 6858,
+      "tokens": 449445888,
+      "val": {
+        "en_web_edu": 3.815777,
+        "synthetic_edu": 2.979618,
+        "zh_web_edu": 4.223104,
+        "math": 2.356835,
+        "code": 2.288476,
+        "academic_arxiv": 2.395771,
+        "balanced_mean": 3.00993,
+        "puro15_weighted": 3.202544,
+        "natural_weighted": 3.32824
+      }
+    },
+    {
+      "step": 6866,
+      "tokens": 449970176,
+      "val": {
+        "en_web_edu": 3.816028,
+        "synthetic_edu": 2.978528,
+        "zh_web_edu": 4.222097,
+        "math": 2.356212,
+        "code": 2.287139,
+        "academic_arxiv": 2.395493,
+        "balanced_mean": 3.00925,
+        "puro15_weighted": 3.202043,
+        "natural_weighted": 3.327711
+      }
+    }
+  ]
+}

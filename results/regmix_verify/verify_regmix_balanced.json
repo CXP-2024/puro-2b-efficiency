@@ -1,0 +1,319 @@
+{
+  "name": "verify_regmix_balanced",
+  "weights": {
+    "en_web_edu": 0.177108,
+    "synthetic_edu": 0.177818,
+    "zh_web_edu": 0.177958,
+    "math": 0.150488,
+    "code": 0.229768,
+    "academic_arxiv": 0.086859
+  },
+  "tokens": 449970176,
+  "steps": 6866,
+  "elapsed_s": 1898.37,
+  "val_loss": {
+    "en_web_edu": 3.925096,
+    "synthetic_edu": 2.942801,
+    "zh_web_edu": 4.352176,
+    "math": 2.285039,
+    "code": 1.932946,
+    "academic_arxiv": 2.456006,
+    "balanced_mean": 2.982344,
+    "puro15_weighted": 3.195769,
+    "natural_weighted": 3.358251
+  },
+  "downstream": {
+    "arc_easy_acc": 0.392,
+    "arc_easy_acc_norm": 0.394,
+    "lambada_acc": 0.121,
+    "lambada_nll": 8.14045,
+    "lambada_ppl": 3430.458
+  },
+  "trajectory": [
+    {
+      "step": 381,
+      "tokens": 24969216,
+      "val": {
+        "en_web_edu": 5.775654,
+        "synthetic_edu": 5.249157,
+        "zh_web_edu": 6.830024,
+        "math": 4.058949,
+        "code": 4.182665,
+        "academic_arxiv": 4.150215,
+        "balanced_mean": 5.041111,
+        "puro15_weighted": 5.220336,
+        "natural_weighted": 5.427018
+      }
+    },
+    {
+      "step": 762,
+      "tokens": 49938432,
+      "val": {
+        "en_web_edu": 4.886925,
+        "synthetic_edu": 4.150885,
+        "zh_web_edu": 5.618065,
+        "math": 3.108285,
+        "code": 2.953041,
+        "academic_arxiv": 3.161726,
+        "balanced_mean": 3.979821,
+        "puro15_weighted": 4.192525,
+        "natural_weighted": 4.382367
+      }
+    },
+    {
+      "step": 1143,
+      "tokens": 74907648,
+      "val": {
+        "en_web_edu": 4.622805,
+        "synthetic_edu": 3.808291,
+        "zh_web_edu": 5.258129,
+        "math": 2.870218,
+        "code": 2.648495,
+        "academic_arxiv": 2.982439,
+        "balanced_mean": 3.698396,
+        "puro15_weighted": 3.911337,
+        "natural_weighted": 4.095548
+      }
+    },
+    {
+      "step": 1524,
+      "tokens": 99876864,
+      "val": {
+        "en_web_edu": 4.486112,
+        "synthetic_edu": 3.646417,
+        "zh_web_edu": 5.070004,
+        "math": 2.749194,
+        "code": 2.492125,
+        "academic_arxiv": 2.873934,
+        "balanced_mean": 3.552964,
+        "puro15_weighted": 3.766378,
+        "natural_weighted": 3.946834
+      }
+    },
+    {
+      "step": 1905,
+      "tokens": 124846080,
+      "val": {
+        "en_web_edu": 4.386162,
+        "synthetic_edu": 3.528121,
+        "zh_web_edu": 4.942272,
+        "math": 2.672979,
+        "code": 2.381602,
+        "academic_arxiv": 2.790809,
+        "balanced_mean": 3.450324,
+        "puro15_weighted": 3.664221,
+        "natural_weighted": 3.841393
+      }
+    },
+    {
+      "step": 2286,
+      "tokens": 149815296,
+      "val": {
+        "en_web_edu": 4.30838,
+        "synthetic_edu": 3.429736,
+        "zh_web_edu": 4.859578,
+        "math": 2.612237,
+        "code": 2.30374,
+        "academic_arxiv": 2.744067,
+        "balanced_mean": 3.37629,
+        "puro15_weighted": 3.58901,
+        "natural_weighted": 3.765632
+      }
+    },
+    {
+      "step": 2667,
+      "tokens": 174784512,
+      "val": {
+        "en_web_edu": 4.251799,
+        "synthetic_edu": 3.366816,
+        "zh_web_edu": 4.789093,
+        "math": 2.559706,
+        "code": 2.246998,
+        "academic_arxiv": 2.701606,
+        "balanced_mean": 3.319336,
+        "puro15_weighted": 3.531503,
+        "natural_weighted": 3.707226
+      }
+    },
+    {
+      "step": 3048,
+      "tokens": 199753728,
+      "val": {
+        "en_web_edu": 4.207766,
+        "synthetic_edu": 3.298455,
+        "zh_web_edu": 4.725488,
+        "math": 2.526846,
+        "code": 2.198486,
+        "academic_arxiv": 2.665927,
+        "balanced_mean": 3.270495,
+        "puro15_weighted": 3.483998,
+        "natural_weighted": 3.657004
+      }
+    },
+    {
+      "step": 3429,
+      "tokens": 224722944,
+      "val": {
+        "en_web_edu": 4.163344,
+        "synthetic_edu": 3.238211,
+        "zh_web_edu": 4.660969,
+        "math": 2.478545,
+        "code": 2.150207,
+        "academic_arxiv": 2.631182,
+        "balanced_mean": 3.22041,
+        "puro15_weighted": 3.434515,
+        "natural_weighted": 3.606278
+      }
+    },
+    {
+      "step": 3810,
+      "tokens": 249692160,
+      "val": {
+        "en_web_edu": 4.116252,
+        "synthetic_edu": 3.18465,
+        "zh_web_edu": 4.604798,
+        "math": 2.450183,
+        "code": 2.107198,
+        "academic_arxiv": 2.606377,
+        "balanced_mean": 3.178243,
+        "puro15_weighted": 3.390994,
+        "natural_weighted": 3.561403
+      }
+    },
+    {
+      "step": 4191,
+      "tokens": 274661376,
+      "val": {
+        "en_web_edu": 4.083738,
+        "synthetic_edu": 3.139424,
+        "zh_web_edu": 4.550106,
+        "math": 2.415445,
+        "code": 2.073697,
+        "academic_arxiv": 2.569096,
+        "balanced_mean": 3.138584,
+        "puro15_weighted": 3.352974,
+        "natural_weighted": 3.520842
+      }
+    },
+    {
+      "step": 4572,
+      "tokens": 299630592,
+      "val": {
+        "en_web_edu": 4.049247,
+        "synthetic_edu": 3.098857,
+        "zh_web_edu": 4.507287,
+        "math": 2.382733,
+        "code": 2.043559,
+        "academic_arxiv": 2.547377,
+        "balanced_mean": 3.104843,
+        "puro15_weighted": 3.318604,
+        "natural_weighted": 3.485889
+      }
+    },
+    {
+      "step": 4953,
+      "tokens": 324599808,
+      "val": {
+        "en_web_edu": 4.013629,
+        "synthetic_edu": 3.057709,
+        "zh_web_edu": 4.46473,
+        "math": 2.360587,
+        "code": 2.017577,
+        "academic_arxiv": 2.523997,
+        "balanced_mean": 3.073038,
+        "puro15_weighted": 3.286107,
+        "natural_weighted": 3.451683
+      }
+    },
+    {
+      "step": 5334,
+      "tokens": 349569024,
+      "val": {
+        "en_web_edu": 3.99272,
+        "synthetic_edu": 3.025583,
+        "zh_web_edu": 4.430792,
+        "math": 2.333138,
+        "code": 1.987508,
+        "academic_arxiv": 2.501462,
+        "balanced_mean": 3.0452,
+        "puro15_weighted": 3.259506,
+        "natural_weighted": 3.424474
+      }
+    },
+    {
+      "step": 5715,
+      "tokens": 374538240,
+      "val": {
+        "en_web_edu": 3.966395,
+        "synthetic_edu": 2.99443,
+        "zh_web_edu": 4.405928,
+        "math": 2.316461,
+        "code": 1.966139,
+        "academic_arxiv": 2.484777,
+        "balanced_mean": 3.022355,
+        "puro15_weighted": 3.236072,
+        "natural_weighted": 3.400545
+      }
+    },
+    {
+      "step": 6096,
+      "tokens": 399507456,
+      "val": {
+        "en_web_edu": 3.948436,
+        "synthetic_edu": 2.972976,
+        "zh_web_edu": 4.381116,
+        "math": 2.303975,
+        "code": 1.954417,
+        "academic_arxiv": 2.473055,
+        "balanced_mean": 3.005662,
+        "puro15_weighted": 3.2191,
+        "natural_weighted": 3.382401
+      }
+    },
+    {
+      "step": 6477,
+      "tokens": 424476672,
+      "val": {
+        "en_web_edu": 3.933947,
+        "synthetic_edu": 2.953914,
+        "zh_web_edu": 4.361932,
+        "math": 2.291738,
+        "code": 1.942867,
+        "academic_arxiv": 2.46204,
+        "balanced_mean": 2.991073,
+        "puro15_weighted": 3.204551,
+        "natural_weighted": 3.367118
+      }
+    },
+    {
+      "step": 6858,
+      "tokens": 449445888,
+      "val": {
+        "en_web_edu": 3.923954,
+        "synthetic_edu": 2.942908,
+        "zh_web_edu": 4.351962,
+        "math": 2.284645,
+        "code": 1.932586,
+        "academic_arxiv": 2.455759,
+        "balanced_mean": 2.981969,
+        "puro15_weighted": 3.195207,
+        "natural_weighted": 3.357768
+      }
+    },
+    {
+      "step": 6866,
+      "tokens": 449970176,
+      "val": {
+        "en_web_edu": 3.925096,
+        "synthetic_edu": 2.942801,
+        "zh_web_edu": 4.352176,
+        "math": 2.285039,
+        "code": 1.932946,
+        "academic_arxiv": 2.456006,
+        "balanced_mean": 2.982344,
+        "puro15_weighted": 3.195769,
+        "natural_weighted": 3.358251
+      }
+    }
+  ]
+}
