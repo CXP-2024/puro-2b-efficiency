@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Parse Puro-Megatron training logs for E0/E1 scaling runs, compute compute-matched
-iso-loss speedups (theoretical FLOPs, measured H100 FastMoE v2 wall-clock, and
-projected RTX 5090 GPU-hours), and generate publication-quality comparison plots.
+"""Parse Puro-Megatron training logs + downstream eval JSONs for E0/E1 scaling runs,
+compute compute-matched iso-loss speedups (theoretical FLOPs, measured H100 FastMoE v2
+wall-clock, and projected RTX 5090 GPU-hours), and generate publication-quality plots.
 """
+
+from __future__ import annotations
 
 import argparse
 import json
 import re
 from pathlib import Path
+from typing import Dict, List, Optional
+
+import numpy as np
 
 ITER_RE = re.compile(
     r"iteration\s+(\d+)/\s*(\d+)\s*\|.*?consumed samples:\s*(\d+)\s*\|.*?"
@@ -22,14 +27,17 @@ VAL_RE = re.compile(
 )
 
 # Relative per-token compute multipliers at Puro-2B scale (from S1 & Line A measurements):
-#   - theo_flop_mult: exact Megatron theoretical FLOPs ratio vs Puro-2B Dense (54.05% MLP share)
-#   - h100_bf16_mult: measured 28L Puro-2B 2xH100 FastGroupedMoE v2 fwd+bwd ratio (job 38279, mbs=4)
-#   - proj_5090_mult: conservative RTX 5090 projection (2.5x lower compute/BW ridge -> ~70% of ideal FLOP saving realized)
+#   - theo: exact Megatron theoretical FLOPs ratio vs Puro-2B Dense (54.05% MLP share)
+#   - h100_v2: measured 28L Puro-2B 2xH100 FastGroupedMoE v2 fwd+bwd ratio (job 38279, mbs=4)
+#   - proj_5090: conservative RTX 5090 projection (2.5x lower compute/BW ridge -> ~70% of ideal FLOP saving realized)
 COMPUTE_MULTIPLIERS = {
     "e0_dense": {"label": "E0: Dense 0.17B", "theo": 1.000, "h100_v2": 1.000, "proj_5090": 1.000},
     "e1a_k2": {"label": "E1a: MoE 16x192 k=2 (ALF)", "theo": 0.595, "h100_v2": 0.769, "proj_5090": 0.690},
     "e1b_k3": {"label": "E1b: MoE 16x192 k=3 (ALF)", "theo": 0.662, "h100_v2": 0.850, "proj_5090": 0.760},
     "e1c_shk1": {"label": "E1c: 1 Shared + 15x192 k=1 (ALF)", "theo": 0.595, "h100_v2": 0.754, "proj_5090": 0.680},
+    "0b6_dense": {"label": "0.6B Dense", "theo": 1.000, "h100_v2": 1.000, "proj_5090": 1.000},
+    "0b6_moe_k2": {"label": "0.6B MoE 16x384 k=2 (ALF)", "theo": 0.595, "h100_v2": 0.769, "proj_5090": 0.690},
+    "0b6_moe_k3": {"label": "0.6B MoE 16x384 k=3 (ALF)", "theo": 0.662, "h100_v2": 0.850, "proj_5090": 0.760},
 }
 
 
@@ -62,35 +70,52 @@ def parse_training_log(path: Path, seq_len: int = 4096) -> dict:
             it = int(mv.group(1))
             val_pts[it] = float(mv.group(2))
 
-    # Map val_pts to token count via nearest train_pt
     iter_to_tok = {p["iter"]: p["tokens_B"] for p in train_pts}
     val_list = []
     for it in sorted(val_pts):
         tok_b = iter_to_tok.get(it)
         if tok_b is None and train_pts:
-            # Estimate from last known samples/iter
             s_per_it = train_pts[-1]["samples"] / max(train_pts[-1]["iter"], 1)
             tok_b = it * s_per_it * seq_len / 1e9
         val_list.append({"iter": it, "tokens_B": round(tok_b or 0.0, 4), "val_loss": val_pts[it]})
 
-    return {"train": train_pts, "val": val_list}
+    # Compute 200-step trailing moving average of globally shuffled train lm_loss
+    # (stationary across the entire run since PURO_STRIPE_SHUFFLE=128 shuffles 128 domains per batch)
+    losses = np.array([p["lm_loss"] for p in train_pts], dtype=np.float64)
+    smooth = []
+    win = 200
+    if len(losses) > 0:
+        csum = np.cumsum(np.insert(losses, 0, 0.0))
+        for i, p in enumerate(train_pts):
+            lo = max(0, i - win + 1)
+            avg = float((csum[i + 1] - csum[lo]) / (i + 1 - lo))
+            if i == 0 or p["iter"] % 25 == 0 or i == len(train_pts) - 1:
+                smooth.append({"iter": p["iter"], "tokens_B": round(p["tokens_B"], 4), "smooth_loss": round(avg, 5)})
+
+    return {"train": train_pts, "smooth": smooth, "val": val_list}
 
 
-def interpolate_tokens_for_loss(val_list: list[dict], target_loss: float) -> float | None:
-    """Linearly interpolate tokens_B at which val_loss first reaches target_loss."""
-    for i in range(1, len(val_list)):
-        l0, l1 = val_list[i - 1]["val_loss"], val_list[i]["val_loss"]
-        t0, t1 = val_list[i - 1]["tokens_B"], val_list[i]["tokens_B"]
-        if l0 >= target_loss >= l1 and l0 > l1:
+def interpolate_tokens_for_loss(curve: List[dict], key: str, target_loss: float) -> Optional[float]:
+    """Interpolate tokens_B at which the monotone-smoothed curve stays <= target_loss."""
+    # Search from the end backward to find the last upward crossing (robust to small batch jitter)
+    if not curve or curve[-1][key] > target_loss:
+        return None
+    for i in range(len(curve) - 1, 0, -1):
+        l0, l1 = curve[i - 1][key], curve[i][key]
+        t0, t1 = curve[i - 1]["tokens_B"], curve[i]["tokens_B"]
+        if l0 > target_loss >= l1:
             frac = (l0 - target_loss) / (l0 - l1)
             return t0 + frac * (t1 - t0)
-    return None
+    return curve[0]["tokens_B"]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--logs", nargs="+", required=True, help="Pairs of name=path")
+    ap.add_argument("--eval-jsons", nargs="*", default=[], help="Optional pairs of name=path to eval JSON")
+    ap.add_argument("--baseline", default="e0_dense", help="Baseline key for iso-loss comparison")
     ap.add_argument("--out-dir", type=Path, required=True)
+    ap.add_argument("--prefix", default="scaling_0b17", help="Output filename prefix")
     args = ap.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
@@ -99,38 +124,83 @@ def main():
         name, path_s = spec.split("=", 1)
         runs[name] = parse_training_log(Path(path_s))
 
-    # Save compact summary JSON (thin train points to every 25 iters for repo cleanliness)
+    evals = {}
+    for spec in args.eval_jsons:
+        name, path_s = spec.split("=", 1)
+        p = Path(path_s)
+        if p.exists():
+            evals[name] = json.loads(p.read_text(encoding="utf-8"))
+
+    # Save compact summary JSON
     compact = {}
     for name, data in runs.items():
-        thin_train = [p for p in data["train"] if p["iter"] == 1 or p["iter"] % 25 == 0 or p is data["train"][-1]]
-        compact[name] = {"train": thin_train, "val": data["val"]}
-    (args.out_dir / "scaling_0b17_curves.json").write_text(json.dumps(compact, indent=2), encoding="utf-8")
+        thin_train = [p for p in data["train"] if p["iter"] == 1 or p["iter"] % 50 == 0 or p is data["train"][-1]]
+        compact[name] = {
+            "train_thin": thin_train,
+            "smooth": data["smooth"],
+            "val": data["val"],
+            "eval": evals.get(name),
+        }
 
-    # Summary table
-    e0_val = runs.get("e0_dense", {}).get("val", [])
-    e0_final_loss = e0_val[-1]["val_loss"] if e0_val else None
-    e0_final_tok = e0_val[-1]["tokens_B"] if e0_val else None
+    base = runs.get(args.baseline, {})
+    base_smooth = base.get("smooth", [])
+    base_val_map = {v["iter"]: v["val_loss"] for v in base.get("val", [])}
 
-    print("| Model | Steps | Tokens (B) | Final Val Loss | vs E0 Loss | Tokens to Match E0 | Theo FLOP Save | H100 v2 Wall Save | Est 5090 Save | Avg LB |")
+    # Common max iteration reached by baseline (for fair matched-step comparison)
+    base_max_tok = base_smooth[-1]["tokens_B"] if base_smooth else None
+    base_final_smooth = base_smooth[-1]["smooth_loss"] if base_smooth else None
+    base_max_val_it = max(base_val_map.keys()) if base_val_map else None
+
+    summary_rows = []
+    print(
+        "| Model | Steps | Tokens (B) | Smooth Train Loss @ BaseEnd | Matched Val Δ vs Base | "
+        "Tokens to Match Base | Theo 2B FLOP Save | H100 v2 Wall Save | Est 5090 Save | Avg LB |"
+    )
     print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+
     for name, data in runs.items():
         tr = data["train"]
+        sm = data["smooth"]
         vl = data["val"]
         if not tr:
-            print(f"| {name} | 0 | 0 | - | - | - | - | - | - | - |")
             continue
         last_it = tr[-1]["iter"]
         last_tok = tr[-1]["tokens_B"]
-        last_vl = vl[-1]["val_loss"] if vl else None
-        delta_vl = f"{last_vl - e0_final_loss:+.4f}" if (last_vl and e0_final_loss) else "-"
+        last_sm = sm[-1]["smooth_loss"]
+        # Smoothed loss at baseline's max token count (for apples-to-apples during mid-run)
+        sm_at_base = last_sm
+        if base_max_tok is not None:
+            for pt in sm:
+                if pt["tokens_B"] >= base_max_tok - 0.05:
+                    sm_at_base = pt["smooth_loss"]
+                    break
+
+        # Mean matched-slice validation loss delta vs baseline over last 3 shared eval points
+        val_map = {v["iter"]: v["val_loss"] for v in vl}
+        shared_its = sorted(set(val_map.keys()) & set(base_val_map.keys()))
+        if shared_its and name != args.baseline:
+            recent_its = shared_its[-4:]
+            deltas = [val_map[it] - base_val_map[it] for it in recent_its]
+            mean_val_delta = float(np.mean(deltas))
+            val_delta_s = f"{mean_val_delta:+.4f} (n={len(recent_its)})"
+        elif name == args.baseline and base_max_val_it is not None:
+            mean_val_delta = 0.0
+            val_delta_s = f"0.0000 (ref={base_val_map[base_max_val_it]:.4f})"
+        else:
+            mean_val_delta = None
+            val_delta_s = "-"
+
         lb_vals = [p["lb_loss"] for p in tr[-100:] if "lb_loss" in p]
-        avg_lb = f"{sum(lb_vals)/len(lb_vals):.3f}" if lb_vals else "-"
+        avg_lb = float(np.mean(lb_vals)) if lb_vals else None
+        avg_lb_s = f"{avg_lb:.3f}" if avg_lb is not None else "-"
 
         mult = COMPUTE_MULTIPLIERS.get(name, {"theo": 1.0, "h100_v2": 1.0, "proj_5090": 1.0})
-        if e0_final_loss and e0_final_tok and vl:
-            tok_match = interpolate_tokens_for_loss(vl, e0_final_loss)
+        tok_match = None
+        theo_save = h100_save = p5090_save = None
+        if base_final_smooth is not None and base_max_tok is not None:
+            tok_match = base_max_tok if name == args.baseline else interpolate_tokens_for_loss(sm, "smooth_loss", base_final_smooth)
             if tok_match is not None:
-                tok_ratio = tok_match / e0_final_tok
+                tok_ratio = tok_match / base_max_tok
                 theo_save = (1.0 - tok_ratio * mult["theo"]) * 100.0
                 h100_save = (1.0 - tok_ratio * mult["h100_v2"]) * 100.0
                 p5090_save = (1.0 - tok_ratio * mult["proj_5090"]) * 100.0
@@ -141,47 +211,116 @@ def main():
                 ts_s = hs_s = ps_s = "-"
         else:
             tm_s = ts_s = hs_s = ps_s = "-"
+
         print(
-            f"| {name} | {last_it} | {last_tok:.2f} | {last_vl:.4f} | {delta_vl} | "
-            f"{tm_s} | {ts_s} | {hs_s} | {ps_s} | {avg_lb} |"
+            f"| {name} | {last_it} | {last_tok:.2f} | {sm_at_base:.4f} | {val_delta_s} | "
+            f"{tm_s} | {ts_s} | {hs_s} | {ps_s} | {avg_lb_s} |"
+        )
+        summary_rows.append(
+            {
+                "name": name,
+                "steps": last_it,
+                "tokens_B": round(last_tok, 4),
+                "smooth_loss_at_base_end": round(sm_at_base, 5),
+                "smooth_loss_final": round(last_sm, 5),
+                "matched_val_delta_vs_base": round(mean_val_delta, 5) if mean_val_delta is not None else None,
+                "tokens_to_match_base_B": round(tok_match, 4) if tok_match is not None else None,
+                "theo_2b_flop_save_pct": round(theo_save, 2) if theo_save is not None else None,
+                "h100_v2_wall_save_pct": round(h100_save, 2) if h100_save is not None else None,
+                "est_5090_save_pct": round(p5090_save, 2) if p5090_save is not None else None,
+                "avg_lb": round(avg_lb, 4) if avg_lb is not None else None,
+            }
         )
 
-    # Optional matplotlib plots
+    out_json = args.out_dir / f"{args.prefix}_curves.json"
+    out_json.write_text(json.dumps({"summary": summary_rows, "runs": compact}, indent=2), encoding="utf-8")
+
+    # Publication-grade plot
     try:
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
 
-        fig, axes = plt.subplots(1, 3, figsize=(16, 4.8), dpi=160)
-        colors = {"e0_dense": "#1f2937", "e1a_k2": "#2563eb", "e1b_k3": "#059669", "e1c_shk1": "#dc2626"}
+        has_eval = len(evals) >= 2
+        ncols = 4 if has_eval else 3
+        fig, axes = plt.subplots(1, ncols, figsize=(5.2 * ncols, 4.7), dpi=160)
+        colors = {
+            "e0_dense": "#1f2937",
+            "e1a_k2": "#2563eb",
+            "e1b_k3": "#059669",
+            "e1c_shk1": "#dc2626",
+            "0b6_dense": "#1f2937",
+            "0b6_moe_k2": "#2563eb",
+            "0b6_moe_k3": "#059669",
+        }
 
         for name, data in runs.items():
-            vl = [p for p in data["val"] if p["tokens_B"] > 0]
-            if not vl:
+            sm = [p for p in data["smooth"] if p["tokens_B"] >= 0.4]
+            if not sm:
                 continue
-            xs = [p["tokens_B"] for p in vl]
-            ys = [p["val_loss"] for p in vl]
+            xs = [p["tokens_B"] for p in sm]
+            ys = [p["smooth_loss"] for p in sm]
             m = COMPUTE_MULTIPLIERS.get(name, {"label": name, "theo": 1.0, "h100_v2": 1.0, "proj_5090": 1.0})
             c = colors.get(name, None)
-            lw = 2.4 if name == "e0_dense" else 2.0
-            axes[0].plot(xs, ys, label=m["label"], color=c, linewidth=lw)
-            axes[1].plot([x * m["theo"] for x in xs], ys, label=m["label"], color=c, linewidth=lw)
-            axes[2].plot([x * m["h100_v2"] for x in xs], ys, label=m["label"], color=c, linewidth=lw)
+            lw = 2.4 if name == args.baseline else 2.0
+            ls = "--" if name == args.baseline else "-"
+            axes[0].plot(xs, ys, label=m["label"], color=c, linewidth=lw, linestyle=ls)
+            axes[1].plot([x * m["h100_v2"] for x in xs], ys, label=m["label"], color=c, linewidth=lw, linestyle=ls)
 
-        titles = [
-            "Val Loss vs Training Tokens",
-            "Val Loss vs Iso-FLOPs (2B Scale)",
-            "Val Loss vs Measured H100 FastMoE v2 Compute",
-        ]
-        xlabels = ["Tokens (B)", "Dense-Equivalent Tokens (Theo FLOPs, B)", "Dense-Equivalent Tokens (H100 v2 Wall, B)"]
-        for ax, ti, xl in zip(axes, titles, xlabels):
-            ax.set_title(ti, fontsize=11, fontweight="bold")
-            ax.set_xlabel(xl)
-            ax.set_ylabel("Validation LM Loss (13-shard Puro Phase1)")
-            ax.grid(True, alpha=0.3)
-            ax.legend(fontsize=8.5)
+            # Panel 2: Matched-slice Val Loss Delta vs Baseline
+            if name != args.baseline and base_val_map:
+                v_its, v_deltas = [], []
+                for v in data["val"]:
+                    if v["iter"] in base_val_map and v["iter"] >= 250:
+                        v_its.append(v["tokens_B"])
+                        v_deltas.append(v["val_loss"] - base_val_map[v["iter"]])
+                if v_its:
+                    axes[2].plot(v_its, v_deltas, label=m["label"], color=c, linewidth=2.0, marker="o", markersize=3)
+
+        axes[0].set_title("Loss vs Training Tokens", fontsize=10.5, fontweight="bold")
+        axes[0].set_xlabel("Training Tokens (B)")
+        axes[0].set_ylabel("Smoothed LM Loss (50-step MA)")
+        axes[0].grid(True, alpha=0.3)
+        axes[0].legend(fontsize=8)
+
+        axes[1].set_title("Loss vs Measured H100 FastMoE v2 Compute", fontsize=10.5, fontweight="bold")
+        axes[1].set_xlabel("Dense-Equivalent Tokens (H100 v2 Wall, B)")
+        axes[1].set_ylabel("Smoothed LM Loss (50-step MA)")
+        if base_final_smooth is not None:
+            axes[1].axhline(base_final_smooth, color="#9ca3af", linestyle=":", linewidth=1.2)
+        axes[1].grid(True, alpha=0.3)
+        axes[1].legend(fontsize=8)
+
+        axes[2].axhline(0.0, color="#1f2937", linestyle="--", linewidth=1.2, label="Dense Baseline (0)")
+        axes[2].set_title("Matched-Slice Val Loss Δ vs Dense\n(Negative = MoE Better at Same Tokens)", fontsize=10, fontweight="bold")
+        axes[2].set_xlabel("Training Tokens (B)")
+        axes[2].set_ylabel("Val Loss(MoE) - Val Loss(Dense)")
+        axes[2].grid(True, alpha=0.3)
+        axes[2].legend(fontsize=8)
+
+        if has_eval:
+            ax = axes[3]
+            names = [k for k in runs.keys() if k in evals]
+            x = np.arange(3)
+            w = 0.8 / max(1, len(names))
+            for idx, nm in enumerate(names):
+                ev = evals[nm]["tasks"]
+                vals = [
+                    ev.get("arc_easy", {}).get("acc_norm", 0) * 100,
+                    ev.get("hellaswag", {}).get("acc_norm", 0) * 100,
+                    ev.get("lambada_openai", {}).get("acc", 0) * 100,
+                ]
+                lbl = COMPUTE_MULTIPLIERS.get(nm, {"label": nm})["label"]
+                ax.bar(x + (idx - (len(names) - 1) / 2) * w, vals, w, label=lbl, color=colors.get(nm))
+            ax.set_xticks(x)
+            ax.set_xticklabels(["ARC-Easy\n(acc_norm)", "HellaSwag\n(acc_norm)", "LAMBADA\n(word acc)"], fontsize=8.5)
+            ax.set_ylabel("Accuracy (%)")
+            ax.set_title("Course Downstream Benchmarks", fontsize=10.5, fontweight="bold")
+            ax.grid(True, axis="y", alpha=0.3)
+            ax.legend(fontsize=7.5)
+
         plt.tight_layout()
-        plot_path = args.out_dir / "scaling_0b17_pareto.png"
+        plot_path = args.out_dir / f"{args.prefix}_pareto.png"
         plt.savefig(plot_path)
         print(f"\nSaved plot to {plot_path}")
     except Exception as e:
