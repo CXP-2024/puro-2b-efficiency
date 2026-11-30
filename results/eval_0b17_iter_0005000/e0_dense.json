@@ -1,0 +1,37 @@
+{
+  "label": "e0_dense_iter_0005000",
+  "checkpoint": "/home/pcx/projects/puro/runs/scale_0b17_e0_dense/ckpt",
+  "iteration": 5000,
+  "fast_moe": "0",
+  "tasks": {
+    "arc_easy": {
+      "n": 2376,
+      "acc": 0.537879,
+      "acc_norm": 0.484848,
+      "elapsed_s": 7.02
+    },
+    "hellaswag": {
+      "n": 10042,
+      "acc": 0.289584,
+      "acc_norm": 0.319558,
+      "elapsed_s": 26.17
+    },
+    "lambada_openai": {
+      "n": 5153,
+      "acc": 0.224723,
+      "ppl": 166.3215,
+      "mean_nll": 5.113923,
+      "elapsed_s": 3.5
+    }
+  },
+  "avg_3bench": 0.343043,
+  "valid_loss": {
+    "overall_valid": 2.591288,
+    "en_web_edu": 3.08667,
+    "synthetic_edu": 2.183102,
+    "zh_web_edu": 3.412414,
+    "math": 1.768608,
+    "code": 1.422526,
+    "academic_arxiv": 1.84779
+  }
+}
