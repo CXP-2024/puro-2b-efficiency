@@ -2,6 +2,38 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-01
+
+**20:05 24 小时三尺度真 Puro-2B 缩放与验证冲刺圆满收官！（完整终版报告见 [`results/FINAL_SCALING_AND_VERIFICATION_REPORT.md`](../results/FINAL_SCALING_AND_VERIFICATION_REPORT.md)）**
+
+围绕核心问题——**“如何确保 `FastGroupedMoE v2 + RegMix` 能无损、稳妥地放大到真 Puro-2B（`28L/2048H untied/FP8/PP=4/1.445T Nemotron`）并稳定达成 ≥30% 算力节省？”**——在 H100 集群完成了 6 大维度的全链路闭环验证：
+
+1. **V3-Sys（8×H100 真 28L Puro-2B `PP=1,2,4` 通信与 32 GB 显存实测，作业 `38576`，[`results/sys_2b_8gpu_38576.json`](../results/sys_2b_8gpu_38576.json)）**：
+   - 10/10 配置零 NaN、零挂起全通过：
+     - `PP=1 DP=8 mbs=4`：BF16 `FastMoE v2` **`1291.6 ms`** vs Dense `1601.9 ms`（**真实整步快 `-19.4%`**，AllReduce 完全被重叠隐藏！）；`FP8-Attn + BF16-MoE` **`1317.0 ms`** vs 全 FP8 Dense `1433.9 ms`（**`-8.2%`**）。
+     - `PP=2 DP=4 mbs=4`（`'Et*18|t*10L'`）：`FastMoE v2` **`1500.2 ms`** vs Dense FP8 `1655.7 ms`（**`-9.4%`**）。
+     - `PP=4 DP=2 mbs=2`（`'Et*9|t*9|t*9|tL'`，官方 Phase 2 布局）：`FastMoE v2` 峰值显存 **`28.56 GB`**（仅比 Dense `27.06 GB` 多 `1.50 GB`；生产 96 卡 `DP=24` 下降至 `~25 GB`，**100% 稳放 32 GB RTX 5090**）。
+2. **V3 / V3b（真 Puro-2B 头对头 + 抓出并根治 2B 规模真实优化器 Bug，作业 `38642` Dense / `38643` MoE v1 / `38864` MoE FIXED，图 [`results/v3_2b_bugfix_and_h2h.png`](../results/v3_2b_bugfix_and_h2h.png)）**：
+   - 在完全对齐官方的真 Puro-2B（`28L/2048H/6144FFN untied, GQA 16:8, kv=128, FP8, MuonHyperball MUON_LR_MULT=10.0`，全量新 1.445T Nemotron Phase 1 数据集 `puro-combined-20261201`）上，实测抓出了 `0.17B/0.6B` 未暴露的真实工程 Bug：**`megatron/core/optimizer/optimizer.py:689` 将 BF16 参数转为 FP32 `main_param` 时漏拷贝 `is_expert_batched_matrix` 与 `is_swiglu_fc1_batched`**，导致 `38643` 丧失每专家独立 Hyperball 球面锁死与 SwiGLU `gate/up` 分离正交化，`iter 2,500` 时第 0 层 `fc2` 专家间范数漂移高达 **`1.585×`**（`std=0.357`），引起梯度范数反向抬头并落后 Dense `+0.053` nats。
+   - **修复补丁（[`patches/fast_moe_puro_megatron.patch`](../patches/fast_moe_puro_megatron.patch)，commit `bb8b387`）+ 专家批方差匹配 `PURO_EXPERT_LR_MULT=1/√(E/k)=0.35`**：
+     - 真 2B `iter 2,500` 权重实测第 0/14/27 层 `fc2` 专家间范数比全部锁死在 **`1.0016×–1.0025×`**（`std ≤ 0.0020`），TensorBoard 独立记录 `mlp_gate`/`mlp_up`/`mlp_fc2` 半径；
+     - `38864` (`V3b 2B MoE FIXED`) 实测步时 **`4.79 s/it`** vs 全 FP8 2B Dense `5.55 s/it`（**真实总耗时快 `-13.7%`**），在 `250..4,750` 步（9.96B tok）中拿下 **`18/19` 个验证点胜出**（近退火终点 `iter 4,750` 仍领先 Dense **`-0.0373` nats**、领先修前 v1 **`-0.0891` nats**）；
+     - `iter 2,500`（5.24B tok）全 8 项 Mini-Puro 下游基准（37,236 题，作业 `39128`）以 **7/8 胜出**：Avg-8 **`40.01%`** vs Dense `38.69%`（**`+1.32%`**）、Avg-3 **`41.30%`** vs `38.57%`（**`+2.73%`**）、`ValP1 -0.1576`、`ValP2 -0.1393`。
+3. **V2（全量新 1.445T Nemotron 深度过训 `0.6B` + Checkpoint Soup 验证，作业 `38579+38905` MoE vs `38691` Dense，`38939`/`38945`/`39144`/`39158`，图 [`results/v2_0b6_overtrained_and_soup.png`](../results/v2_0b6_overtrained_and_soup.png)）**：
+   - 同 `MUON_LR_MULT=3.0` 下，`0.6B MoE 16×384 k=2 ALF` 对 `0.6B Dense` 在 `500..10,000` 步（21.0B tok = `55.6 tok/p`）豪取 **`19/20` 胜**且 8×H100 步时快 **`-9.2%`**（`2.23s` vs `2.46s`）；`iter 7,500`（15.7B tok）全 8 项均分 `41.74%` vs `41.42%`（`+0.32%`），`iter 10,000`（21.0B tok）Avg-3 **`47.49%` vs `46.30%`（`+1.19%`）**且 `ValP1`/`ValP2` 双胜（`-0.0075` / `-0.0047`）。
+   - `0.6B MoE` 跑满 **15,000 步 = 31.46B tokens（`83.5 tok/non-emb-param`）**：仅用 `220M` 激活非嵌入参数即达到 **Avg-8 `45.75%`**、`Avg-3 51.47%`、`ValP1 2.1998`、`ValP2 2.1953`，**直接反超 `2B Dense @ 10.5B`（Avg-8 `45.56%`, `ValP1 2.2302`, `ValP2 2.2120`）**！
+   - **Checkpoint Soup 验证**：`Soup-2 (12.5k+15k)` 零路由错配崩溃（Avg-8 `45.69%`），同时刷新推理基准全场新高（`ARC-C 34.73%` `+0.77%`、`WinoGrande 57.06%` `+1.34%`、`MMLU 26.48%` `+0.27%`）。
+4. **V1（`0.17B @ 21B` 8 项基准 + RegMix/FP8/BiasFreeze 组合消融，作业 `38577`, `38578`, `38690`, `38939`）**：
+   - `E1a (k=2)` 8 项全胜（**`39.34%` vs `37.89%`, `+1.45%`**, C-Eval `+3.05%`, MMLU `+1.43%`）；
+   - `V1a (E1a + RegMix-Puro15 + BiasFreeze)` 保持 `39.30%` 均分且拿下新 1.445T 官方 `valid/phase2` 全场第一（**`2.5543`**）；
+   - `V1b (E1a + FP8 + BiasFreeze)` 保持 `+0.0038` nats 精度对齐并拿下 `0.17B` 最强 LAMBADA（`31.50%`）。
+5. **三尺度 2D 联合缩放律与 `1.4T` 算力预算推算（[`scripts/fit_3scale_scaling_law.py`](../scripts/fit_3scale_scaling_law.py)，[`results/scaling_law_3scale.json`](../results/scaling_law_3scale.json)，[`results/scaling_law_3scale.png`](../results/scaling_law_3scale.png)）**：
+   - 联合 170 轨迹点（含跨语料偏移识别 `δ_pub`）拟合得 MoE 有效容量乘子 **`η = N_eff/N_dense = 1.227×`**，外推至 Puro-2B `1.4T` 需 **`1,255.5B` tokens（`0.897×`, 95% CI `[0.782×, 0.969×]`）**；
+   - **单靠 MoE 预估 RTX 5090 算力节省：`+38.1%`（95% CI `[+33.1%, +46.0%]`，连 95% CI 下界 `+33.1%` 也超过 30% 目标！）**，对应 `13,932 GPU-h`（基线 `22,514`）；
+   - **MoE + RegMix（保守 8%）预估 RTX 5090 算力节省：`+43.1%`**（`~12,810 GPU-h`，净省 `~9,704 GPU-h`）；
+   - 独立统一 15 检查点新 1.445T `valid/phase1`（`RMSE=0.0582`）与 `valid/phase2`（`RMSE=0.0539`）拟合均独立收敛到 **`0.908×` / `0.905×` tokens**（与轨迹拟合 `0.897×` 误差仅 `0.01×`，单靠 MoE `+37.3%–37.5%` / 叠 RegMix `+42.3%–42.5%`）。
+- **尚未验证（唯一剩余项 M5）**：RTX 5090 集群开放后复测 `bench_s1_layer.py` + `bench_fp8_triton_moe.py` + `PP=4` 真实单步耗时比（约 15 分钟），锁定最终 5090 换算系数。
+
 ## 2026-11-30
 
 **19:35 8 小时自主迭代完美收官：`0.6B` 半宽放大验证全面复现胜利！**

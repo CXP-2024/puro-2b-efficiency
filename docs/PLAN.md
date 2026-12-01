@@ -1,6 +1,6 @@
 # 计划
 
-最后更新：2026-11-30（已完成 M1/M3/M4 全部代理实验与 0.6B 放大验证，待 5090 实测 M5 与最终交付 M6）
+最后更新：2026-12-01（已完成全部三尺度 `0.17B → 0.6B → 真 Puro-2B` 验证、8×H100 `PP=1/2/4` 32 GB 显存验证、3 尺度 2D 缩放律与 1.4T 95% CI 推算，待 5090 实测 M5 与最终交付 M6）
 
 ## 1. 问题
 
@@ -104,5 +104,10 @@ MoE 的收益依赖“容量受限”这个前提，所以代理实验必须在�
   - `0.17B @ 21B tokens`：`E1a (16×192 k=2 ALF)` 三基准均分 `39.32%` vs Dense `38.37%`（`+0.95%`），6 域全胜（`-0.0327` nats），单靠 MoE 实测省 **`+33.0%` H100 墙钟 / `+39.8%` 预估 5090 / `+48.1%` 理论 FLOPs**；消融证实 `k=2` 显著优于 `Shared+k=1`（`38.70%`）。
   - `0.6B @ 6.3B tokens`（半宽 Puro-2B）：`16×384 k=2 ALF` 在仅 16.7 tok/param 下即反超 Dense `+0.40%` 三基准（ARC-Easy `+1.94%`）与全 6 域 valid loss（`-0.0120`），且 8×H100 实测更快 `7.8%`、显存低 `3.1 GB`。
 - [x] M4：E2 的 RegMix 数据配比结果（2026-11-30，见 [results/E2_REGMIX_REPORT.md](../results/E2_REGMIX_REPORT.md)）：24 组 6 域代理扫描 LOOCV `R² = 0.922–0.993`，450M 头对头验证 `RegMix-Puro15` 实测省 **`+13.4%` tokens**（与 MoE 正交叠加预计总省 **`~41–48%` 算力**）。
-- [ ] M5：RTX 5090 上的吞吐实测（复跑 `bench_s1_*.py` + `FastGroupedMoE v2` BF16 / Fused Triton FP8 / TE 2.21）与含 Nemotron 数据的最终 2B 换算
+- [x] M4b（三尺度真 2B 验证闭环，2026-12-01，见 [results/FINAL_SCALING_AND_VERIFICATION_REPORT.md](../results/FINAL_SCALING_AND_VERIFICATION_REPORT.md)）：
+  - **V3-Sys（8×H100 真 28L Puro-2B `PP=1,2,4` 矩阵，`38576`）**：10/10 零 NaN 通过，`PP=1 DP=8` BF16 实测省 **`-19.4%`**、FP8-Attn+BF16-MoE 省 **`-8.2%`**，`PP=2` 省 **`-9.4%`**，官方 Phase 2 `PP=4` 峰值显存仅 **`28.56 GB`**（生产 `DP=24` 约 `~25 GB`，100% 稳塞 32 GB RTX 5090）。
+  - **V3/V3b（真 Puro-2B `28L/2048H untied` 头对头，`38642/38643/38864`）**：实测抓出并修复 `optimizer.py` 漏传 FP32 `main_param` 3D 专家属性 Bug（专家间 `fc2` 范数漂移从 `1.585×` 锁死至 **`1.0025×`**），叠加 `1/√(E/k)=0.35` 专家步长缩放后，**真实 8×H100 步时比全 FP8 2B Dense 快 `-13.7%`**（`4.79s` vs `5.55s`），`18/19` 个验证点胜出（`iter 4750` 仍领先 `-0.0373` nats），中点 `5.24B` tok 在 8 项 Mini-Puro 下游基准拿下 **7/8 胜（Avg-8 `+1.32%`, Avg-3 `+2.73%`）**！
+  - **V2（新 1.445T Nemotron 深度过训 `0.6B` + Checkpoint Soup，`38579+38905` vs `38691`）**：同 `MUON_LR_MULT=3.0` 下 `0.6B MoE` 豪取 **`19/20`** 验证点领先且步时快 `-9.2%`（`21B` tok 处 Avg-3 `+1.19%`）；`31.5B` tok（`83.5 tok/p`）仅用 220M 激活参数即以 **Avg-8 `45.75%`** 反超 `2B Dense @ 10.5B` (`45.56%`)；`Soup-2` 零崩溃且刷新 `ARC-C 34.73%` / `WinoGrande 57.06%`。
+  - **三尺度 2D 缩放律（`0.17B × 0.6B × 2.0B → 1.4T`）**：`η = 1.227×`，1.4T 等损失 token 比 `0.897×`（95% CI `[0.782×, 0.969×]`），**单靠 MoE 预估 RTX 5090 省 `+38.1%`（95% CI `[+33.1%, +46.0%]`，连下界也突破 30% 目标！）**，叠加保守 8% RegMix 达 **`+43.1%`（`~12,810` vs `22,514 GPU-h`）**。
+- [ ] M5：RTX 5090 上的吞吐实测（复跑 `bench_s1_*.py` + `FastGroupedMoE v2` BF16 / Fused Triton FP8 / TE 2.21）与最终 5090 换算
 - [ ] M6：final presentation 与 report
