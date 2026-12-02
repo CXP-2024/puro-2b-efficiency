@@ -31,6 +31,7 @@ KIND="${KIND:?set KIND=dense|moe_k2|moe_k3}"
 RUN_TAG="${RUN_TAG:-wsd_v2}"
 
 echo "=== WSD Multi-Branch Iso-Annealed Run: SCALE=${SCALE} KIND=${KIND} TAG=${RUN_TAG} node=$(hostname) job=${SLURM_JOB_ID} ==="
+echo "Dataset sha256 BEFORE: $(sha256sum /cfs/datasets/puro/dataset-info.json)"
 echo "Dataset release: $(cat /cfs/datasets/puro/dataset-info.json | head -c 120)"
 date
 
@@ -196,5 +197,6 @@ for BSTEP in "${BSTEPS[@]}"; do
   BIDX=$((BIDX + 1))
 done
 
+echo "Dataset sha256 AFTER: $(sha256sum /cfs/datasets/puro/dataset-info.json)"
 echo "=== WSD COMPLETE: SCALE=${SCALE} KIND=${KIND} ==="
 date
