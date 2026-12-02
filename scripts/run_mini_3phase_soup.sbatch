@@ -26,7 +26,9 @@ date
 
 export NUM_LAYERS=28 HIDDEN=1024 FFN=3072 HEADS=16 QUERY_GROUPS=8 KV_CHANNELS=64 UNTIE_EMBED=0
 export SEQ_LEN=4096 MICRO_BATCH=8 GLOBAL_BATCH=512
-export PRECISION=bf16 MUON_LR_MULT=3.0 NGPU=8 PP_SIZE=1
+export PRECISION=bf16 MUON_LR_MULT=3.0 NGPU="${NGPU:-$(nvidia-smi -L | wc -l)}" PP_SIZE=1
+echo "Using NGPU=${NGPU}"
+echo "Dataset sha256 BEFORE: $(sha256sum /cfs/datasets/puro/dataset-info.json)"
 export STRIPE_SHUFFLE=128 PURO_STRIPE_SEED=42
 
 MOE_ARGS=()
@@ -49,7 +51,7 @@ else
   export FAST_MOE=0
 fi
 
-BASE_PORT=$((29700 + (SLURM_JOB_ID % 150)))
+BASE_PORT=$((22000 + (SLURM_JOB_ID % 6000) * 4))
 P1_DIR="$HOME/projects/puro/runs/mini3p_${KIND}_p1"
 P2_DIR="$HOME/projects/puro/runs/mini3p_${KIND}_p2"
 P3_DIR="$HOME/projects/puro/runs/mini3p_${KIND}_p3"

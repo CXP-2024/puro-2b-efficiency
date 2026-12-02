@@ -20,8 +20,12 @@ set -euo pipefail
 source ~/venvs/puro/env.sh
 cd ~/projects/puro
 
-EXP="${EXP:?set EXP=dense|moe_k2}"
-echo "=== V3 True Puro-2B Target Validation EXP=${EXP}  node=$(hostname)  job=${SLURM_JOB_ID} ==="
+EXP="${EXP:?set EXP=dense|moe_k2|moe_k3}"
+export NGPU="${NGPU:-$(nvidia-smi -L | wc -l)}"
+echo "=== True Puro-2B Target Validation EXP=${EXP} NGPU=${NGPU} MUON_LR_MULT=${MUON_LR_MULT:-10.0} node=$(hostname) job=${SLURM_JOB_ID} ==="
+echo "Dataset sha256 BEFORE: $(sha256sum /cfs/datasets/puro/dataset-info.json)"
+echo "Dataset release: $(cat /cfs/datasets/puro/dataset-info.json | head -c 120)"
+date
 
 export TRAIN_DATA_PATH=/cfs/datasets/puro/train/phase1
 export VALID_DATA_PATH=/cfs/datasets/puro/valid/phase1
@@ -49,14 +53,13 @@ export MUON_LR_MULT="${MUON_LR_MULT:-10.0}"
 export PURO_EXPERT_LR_MULT="${PURO_EXPERT_LR_MULT:-1.0}"
 export PRECISION="${PRECISION:-fp8}"
 
-export EVAL_INTERVAL=250
+export EVAL_INTERVAL="${EVAL_INTERVAL:-250}"
 export EVAL_ITERS=16
-export SAVE_INTERVAL=2500
+export SAVE_INTERVAL="${SAVE_INTERVAL:-2500}"
 export NO_SAVE=0
-export NGPU=8
 export PP_SIZE=1
-export MASTER_PORT=$((29750 + (SLURM_JOB_ID % 180)))
-export RUN_DIR="$HOME/projects/puro/runs/v3_2b_10b_${EXP}"
+export MASTER_PORT=$((21000 + (SLURM_JOB_ID % 6000) * 4))
+export RUN_DIR="${RUN_DIR:-$HOME/projects/puro/runs/v3_2b_10b_${EXP}}"
 
 EXTRA_ARGS=(
   --timing-log-level 0
@@ -108,3 +111,5 @@ case "$EXP" in
 esac
 
 bash scripts/run_proxy.sh "${EXTRA_ARGS[@]}"
+echo "Dataset sha256 AFTER: $(sha256sum /cfs/datasets/puro/dataset-info.json)"
+date

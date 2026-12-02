@@ -44,8 +44,9 @@ export GLOBAL_BATCH=512
 export WARMUP_SAMPLES=40960   # 80 steps
 export MIN_LR=1e-5
 export PRECISION=bf16
-export NGPU=8
+export NGPU="${NGPU:-$(nvidia-smi -L | wc -l)}"
 export PP_SIZE=1
+echo "Using NGPU=${NGPU}"
 
 case "$SCALE" in
   0b17)
@@ -130,25 +131,36 @@ case "$KIND" in
     ;;
 esac
 
-BASE_PORT=$((29550 + (SLURM_JOB_ID % 200)))
+BASE_PORT=$((20000 + (SLURM_JOB_ID % 6000) * 5))
 TRUNK_DIR="$HOME/projects/puro/runs/${RUN_TAG}_${SCALE}_${KIND}_trunk"
 
-echo ""
-echo "=================================================================="
-echo ">>> [STAGE 1: WSD CONSTANT TRUNK] steps=${TRUNK_STEPS} save_every=${SAVE_EVERY}"
-date
-echo "=================================================================="
-TRAIN_SAMPLES=$((TRUNK_STEPS * GLOBAL_BATCH)) \
-LR_DECAY_STYLE=constant \
-MIN_LR="$LR" \
-EVAL_INTERVAL=500 \
-EVAL_ITERS=16 \
-SAVE_INTERVAL="$SAVE_EVERY" \
-NO_SAVE=0 \
-PURO_MOE_BIAS_FREEZE_FRAC="" \
-MASTER_PORT="$BASE_PORT" \
-RUN_DIR="$TRUNK_DIR" \
-bash scripts/run_proxy.sh --timing-log-level 0 --seed 42 "${MOE_ARGS[@]}"
+TRUNK_DONE=0
+if [[ -f "$TRUNK_DIR/ckpt/latest_checkpointed_iteration.txt" ]]; then
+  CUR_IT=$(cat "$TRUNK_DIR/ckpt/latest_checkpointed_iteration.txt" | tr -d '[:space:]')
+  if [[ "$CUR_IT" == "$TRUNK_STEPS" ]]; then
+    TRUNK_DONE=1
+    echo ">>> [STAGE 1: SKIPPED — TRUNK ALREADY AT iter ${CUR_IT}/${TRUNK_STEPS}]"
+  fi
+fi
+
+if [[ "$TRUNK_DONE" == "0" ]]; then
+  echo ""
+  echo "=================================================================="
+  echo ">>> [STAGE 1: WSD CONSTANT TRUNK] steps=${TRUNK_STEPS} save_every=${SAVE_EVERY} ngpu=${NGPU}"
+  date
+  echo "=================================================================="
+  TRAIN_SAMPLES=$((TRUNK_STEPS * GLOBAL_BATCH)) \
+  LR_DECAY_STYLE=constant \
+  MIN_LR="$LR" \
+  EVAL_INTERVAL=500 \
+  EVAL_ITERS=16 \
+  SAVE_INTERVAL="$SAVE_EVERY" \
+  NO_SAVE=0 \
+  PURO_MOE_BIAS_FREEZE_FRAC="" \
+  MASTER_PORT="$BASE_PORT" \
+  RUN_DIR="$TRUNK_DIR" \
+  bash scripts/run_proxy.sh --timing-log-level 0 --seed 42 "${MOE_ARGS[@]}"
+fi
 
 IFS=',' read -ra BSTEPS <<< "$BRANCH_LIST"
 BIDX=1

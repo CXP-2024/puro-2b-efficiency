@@ -55,6 +55,20 @@ case "$EXP" in
     export PURO_FAST_MOE=0
     NUM_LAYERS=8; HIDDEN=512; FFN=1536; HEADS=4; QUERY_GROUPS=2; KV_CHANNELS=128; UNTIE_EMBED=1
     ;;
+  0b35_dense)
+    export PURO_FAST_MOE=0
+    NUM_LAYERS=28; HIDDEN=768; FFN=2304; HEADS=12; QUERY_GROUPS=6; KV_CHANNELS=64; UNTIE_EMBED=0
+    ;;
+  0b35_moe_k2)
+    export PURO_FAST_MOE=1
+    NUM_LAYERS=28; HIDDEN=768; FFN=2304; HEADS=12; QUERY_GROUPS=6; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 288 --moe-router-topk 2 "${ALF_COMMON[@]}")
+    ;;
+  0b35_moe_k3)
+    export PURO_FAST_MOE=1
+    NUM_LAYERS=28; HIDDEN=768; FFN=2304; HEADS=12; QUERY_GROUPS=6; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 288 --moe-router-topk 3 "${ALF_COMMON[@]}")
+    ;;
   0b6_dense)
     export PURO_FAST_MOE=0
     NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
