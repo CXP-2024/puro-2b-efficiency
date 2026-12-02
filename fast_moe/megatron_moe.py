@@ -16,6 +16,7 @@ from .triton_ops import (
     compute_routing_indices,
     fast_moe_permute,
     fast_moe_unpermute_weighted,
+    triton_sigmoid_bias_topk,
     triton_swiglu,
 )
 
@@ -158,34 +159,53 @@ def fast_moe_layer_forward(moe_layer, hidden_states: torch.Tensor, padding_mask=
 
     # 1. Router gating (reusing moe_layer.router.weight; compute matmul in input dtype, softmax/sigmoid in FP32)
     router_w = moe_layer.router.weight
-    logits = F.linear(x_2d, router_w.to(x_2d.dtype)).float()
+    logits_raw = F.linear(x_2d, router_w.to(x_2d.dtype))
     use_sigmoid = getattr(cfg, "moe_router_score_function", "softmax") == "sigmoid"
-    scores_full = torch.sigmoid(logits) if use_sigmoid else torch.softmax(logits, dim=-1)
+    use_alf_bias = getattr(cfg, "moe_router_enable_expert_bias", False) and moe_layer.router.expert_bias is not None
+    need_pi = moe_layer.training and torch.is_grad_enabled()
+    fused_p_i = None
 
-    if cfg.moe_router_force_load_balancing:
-        # Deterministic perfectly-balanced top-k assignment on GPU (for controlled throughput tests)
-        base = torch.arange(T, device=x_2d.device, dtype=torch.int64).unsqueeze(1)
-        offsets = torch.arange(k, device=x_2d.device, dtype=torch.int64).unsqueeze(0)
-        topk_idx = (base * k + offsets) % E
-        topk_vals = torch.gather(logits, 1, topk_idx)
-        probs = torch.softmax(topk_vals, dim=-1).to(x_2d.dtype)
-    elif getattr(cfg, "moe_router_enable_expert_bias", False) and moe_layer.router.expert_bias is not None:
-        # DeepSeek-V3 Aux-Loss-Free balancing: select with bias, gate with unbiased scores
-        moe_layer.router._maintain_float32_expert_bias()
-        scores_for_routing = scores_full + moe_layer.router.expert_bias.float().unsqueeze(0)
-        _, topk_idx = torch.topk(scores_for_routing, k, dim=-1)
-        probs_f = torch.gather(scores_full, 1, topk_idx)
-        if k > 1 or not use_sigmoid:
-            probs_f = probs_f / (probs_f.sum(dim=-1, keepdim=True) + 1e-20)
-        probs = probs_f.to(x_2d.dtype)
-    elif cfg.moe_router_pre_softmax or use_sigmoid:
-        probs_f, topk_idx = torch.topk(scores_full, k, dim=-1)
-        if use_sigmoid and k > 1:
-            probs_f = probs_f / (probs_f.sum(dim=-1, keepdim=True) + 1e-20)
-        probs = probs_f.to(x_2d.dtype)
+    if (
+        use_sigmoid
+        and not cfg.moe_router_force_load_balancing
+        and E <= 64
+        and 1 <= k <= 4
+        and os.environ.get("PURO_FAST_MOE_NO_FUSED_ROUTER", "0") != "1"
+    ):
+        bias_t = None
+        if use_alf_bias:
+            moe_layer.router._maintain_float32_expert_bias()
+            bias_t = moe_layer.router.expert_bias
+        probs, topk_idx, fused_p_i = triton_sigmoid_bias_topk(
+            logits_raw, bias_t, k, x_2d.dtype, compute_pi=need_pi
+        )
+        scores_full = None
     else:
-        topk_vals, topk_idx = torch.topk(logits, k, dim=-1)
-        probs = torch.softmax(topk_vals, dim=-1).to(x_2d.dtype)
+        logits = logits_raw.float()
+        scores_full = torch.sigmoid(logits) if use_sigmoid else torch.softmax(logits, dim=-1)
+
+        if cfg.moe_router_force_load_balancing:
+            base = torch.arange(T, device=x_2d.device, dtype=torch.int64).unsqueeze(1)
+            offsets = torch.arange(k, device=x_2d.device, dtype=torch.int64).unsqueeze(0)
+            topk_idx = (base * k + offsets) % E
+            topk_vals = torch.gather(logits, 1, topk_idx)
+            probs = torch.softmax(topk_vals, dim=-1).to(x_2d.dtype)
+        elif use_alf_bias:
+            moe_layer.router._maintain_float32_expert_bias()
+            scores_for_routing = scores_full + moe_layer.router.expert_bias.float().unsqueeze(0)
+            _, topk_idx = torch.topk(scores_for_routing, k, dim=-1)
+            probs_f = torch.gather(scores_full, 1, topk_idx)
+            if k > 1 or not use_sigmoid:
+                probs_f = probs_f / (probs_f.sum(dim=-1, keepdim=True) + 1e-20)
+            probs = probs_f.to(x_2d.dtype)
+        elif cfg.moe_router_pre_softmax or use_sigmoid:
+            probs_f, topk_idx = torch.topk(scores_full, k, dim=-1)
+            if use_sigmoid and k > 1:
+                probs_f = probs_f / (probs_f.sum(dim=-1, keepdim=True) + 1e-20)
+            probs = probs_f.to(x_2d.dtype)
+        else:
+            topk_vals, topk_idx = torch.topk(logits, k, dim=-1)
+            probs = torch.softmax(topk_vals, dim=-1).to(x_2d.dtype)
 
     # 2. GPU-only routing indices (8-bit radix sort + fused Triton maps + searchsorted, zero host sync)
     tok_ids, inv_order, counts, offs = compute_routing_indices(topk_idx, E)
@@ -227,13 +247,16 @@ def fast_moe_layer_forward(moe_layer, hidden_states: torch.Tensor, padding_mask=
 
     if moe_layer.training and torch.is_grad_enabled():
         f_i = counts.float() / (T * k)
-        # Normalize scores for sigmoid so balanced load always yields raw_lb == 1.0
-        scores_prob = (
-            scores_full / (scores_full.sum(dim=-1, keepdim=True) + 1e-20)
-            if use_sigmoid
-            else scores_full
-        )
-        p_i = scores_prob.mean(dim=0)
+        if fused_p_i is not None:
+            p_i = fused_p_i
+        else:
+            # Normalize scores for sigmoid so balanced load always yields raw_lb == 1.0
+            scores_prob = (
+                scores_full / (scores_full.sum(dim=-1, keepdim=True) + 1e-20)
+                if use_sigmoid
+                else scores_full
+            )
+            p_i = scores_prob.mean(dim=0)
         raw_lb = E * torch.sum(f_i * p_i)
         num_layers = cfg.num_layers + (cfg.mtp_num_layers or 0)
         if aux_coeff and aux_coeff > 0.0 and lb_type != "none":

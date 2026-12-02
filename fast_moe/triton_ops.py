@@ -236,10 +236,18 @@ class _FastMoEPermuteFn(torch.autograd.Function):
         T, H = x.shape
         M = tok_ids.numel()
         y = torch.empty((M, H), device=x.device, dtype=x.dtype)
-        BLOCK_H = 512 if H >= 512 else triton.next_power_of_2(H)
+        BLOCK_H = min(2048, triton.next_power_of_2(H))
         grid = (M, triton.cdiv(H, BLOCK_H))
         _moe_permute_fwd_kernel[grid](
-            x, y, tok_ids, M, H, x.stride(0), y.stride(0), BLOCK_H=BLOCK_H, num_warps=4
+            x,
+            y,
+            tok_ids,
+            M,
+            H,
+            x.stride(0),
+            y.stride(0),
+            BLOCK_H=BLOCK_H,
+            num_warps=8 if BLOCK_H >= 2048 else 4,
         )
         ctx.save_for_backward(inv_order)
         ctx.T = T
@@ -253,7 +261,7 @@ class _FastMoEPermuteFn(torch.autograd.Function):
         grad_y = grad_y.contiguous()
         T, H, topk = ctx.T, ctx.H, ctx.topk
         grad_x = torch.empty((T, H), device=grad_y.device, dtype=grad_y.dtype)
-        BLOCK_H = 512 if H >= 512 else triton.next_power_of_2(H)
+        BLOCK_H = min(2048, triton.next_power_of_2(H))
         grid = (T, triton.cdiv(H, BLOCK_H))
         _moe_permute_bwd_kernel[grid](
             grad_y,
@@ -265,7 +273,7 @@ class _FastMoEPermuteFn(torch.autograd.Function):
             grad_x.stride(0),
             K=topk,
             BLOCK_H=BLOCK_H,
-            num_warps=4,
+            num_warps=8 if BLOCK_H >= 2048 else 4,
         )
         return grad_x, None, None, None
 
@@ -279,7 +287,7 @@ class _FastMoEUnpermuteWeightedFn(torch.autograd.Function):
         assert k == topk
         H = y_perm.shape[1]
         out = torch.empty((T, H), device=y_perm.device, dtype=y_perm.dtype)
-        BLOCK_H = 512 if H >= 512 else triton.next_power_of_2(H)
+        BLOCK_H = min(2048, triton.next_power_of_2(H))
         grid = (T, triton.cdiv(H, BLOCK_H))
         _moe_unpermute_fwd_kernel[grid](
             y_perm,
@@ -292,7 +300,7 @@ class _FastMoEUnpermuteWeightedFn(torch.autograd.Function):
             out.stride(0),
             K=topk,
             BLOCK_H=BLOCK_H,
-            num_warps=4,
+            num_warps=8 if BLOCK_H >= 2048 else 4,
         )
         ctx.save_for_backward(y_perm, probs_c, inv_order)
         ctx.topk = topk
@@ -334,10 +342,17 @@ class _TritonSwiGLUFn(torch.autograd.Function):
         M, two_f = x.shape
         F_dim = two_f // 2
         y = torch.empty((M, F_dim), device=x.device, dtype=x.dtype)
-        BLOCK_F = 512 if F_dim >= 512 else triton.next_power_of_2(F_dim)
+        BLOCK_F = min(1024, triton.next_power_of_2(F_dim))
         grid = (M, triton.cdiv(F_dim, BLOCK_F))
         _swiglu_fwd_kernel[grid](
-            x, y, M, F_dim, x.stride(0), y.stride(0), BLOCK_F=BLOCK_F, num_warps=4
+            x,
+            y,
+            M,
+            F_dim,
+            x.stride(0),
+            y.stride(0),
+            BLOCK_F=BLOCK_F,
+            num_warps=8 if BLOCK_F >= 1024 else 4,
         )
         ctx.save_for_backward(x)
         return y
@@ -349,7 +364,7 @@ class _TritonSwiGLUFn(torch.autograd.Function):
         M, two_f = x.shape
         F_dim = two_f // 2
         grad_x = torch.empty_like(x)
-        BLOCK_F = 512 if F_dim >= 512 else triton.next_power_of_2(F_dim)
+        BLOCK_F = min(1024, triton.next_power_of_2(F_dim))
         grid = (M, triton.cdiv(F_dim, BLOCK_F))
         _swiglu_bwd_kernel[grid](
             x,
@@ -361,7 +376,7 @@ class _TritonSwiGLUFn(torch.autograd.Function):
             grad_y.stride(0),
             grad_x.stride(0),
             BLOCK_F=BLOCK_F,
-            num_warps=4,
+            num_warps=8 if BLOCK_F >= 1024 else 4,
         )
         return grad_x
 
@@ -398,15 +413,324 @@ def _order_to_maps_kernel(
     tl.store(InvOrder_ptr + o, offs.to(tl.int32), mask=mask)
 
 
+@triton.jit
+def _sorted_e_to_offs_counts_kernel(
+    SortedE_ptr,
+    Offs_ptr,
+    Counts_ptr,
+    M,
+    E: tl.constexpr,
+):
+    # Single-program kernel: binary search upper-bound for each expert e in [0, E)
+    e = tl.program_id(0)
+    if e >= E:
+        return
+    # Upper bound for e (first index where SortedE > e)
+    lo = 0
+    hi = M
+    while lo < hi:
+        mid = (lo + hi) >> 1
+        val = tl.load(SortedE_ptr + mid).to(tl.int32)
+        if val <= e:
+            lo = mid + 1
+        else:
+            hi = mid
+    end_e = lo
+
+    # Lower bound for e (first index where SortedE >= e)
+    lo2 = 0
+    hi2 = end_e
+    while lo2 < hi2:
+        mid2 = (lo2 + hi2) >> 1
+        val2 = tl.load(SortedE_ptr + mid2).to(tl.int32)
+        if val2 < e:
+            lo2 = mid2 + 1
+        else:
+            hi2 = mid2
+    start_e = lo2
+
+    tl.store(Offs_ptr + e, end_e.to(tl.int32))
+    tl.store(Counts_ptr + e, (end_e - start_e).to(tl.int32))
+
+
+@triton.jit
+def _sigmoid_bias_topk_fwd_kernel(
+    Logits_ptr,
+    Bias_ptr,
+    Probs_ptr,
+    TopkIdx_ptr,
+    PiSum_ptr,
+    T,
+    stride_l_t,
+    E: tl.constexpr,
+    E_PAD: tl.constexpr,
+    K: tl.constexpr,
+    HAS_BIAS: tl.constexpr,
+    COMPUTE_PI: tl.constexpr,
+    BLOCK_T: tl.constexpr,
+):
+    pid = tl.program_id(0)
+    t_offs = pid * BLOCK_T + tl.arange(0, BLOCK_T)
+    t_mask = t_offs < T
+    e_offs = tl.arange(0, E_PAD)
+    e_mask = e_offs < E
+
+    # Load logits [BLOCK_T, E_PAD] -> FP32 sigmoid
+    l_ptrs = Logits_ptr + t_offs[:, None] * stride_l_t + e_offs[None, :]
+    logits = tl.load(l_ptrs, mask=t_mask[:, None] & e_mask[None, :], other=0.0).to(tl.float32)
+    s = tl.sigmoid(logits)
+    s = tl.where(e_mask[None, :], s, 0.0)
+
+    if COMPUTE_PI:
+        s_sum = tl.sum(s, axis=1)[:, None] + 1e-20
+        sp = tl.where(t_mask[:, None] & e_mask[None, :], s / s_sum, 0.0)
+        pi_blk = tl.sum(sp, axis=0)
+        tl.atomic_add(PiSum_ptr + e_offs, pi_blk, mask=e_mask)
+
+    if HAS_BIAS:
+        bias = tl.load(Bias_ptr + e_offs, mask=e_mask, other=0.0).to(tl.float32)
+        r = s + bias[None, :]
+    else:
+        r = s
+    r = tl.where(e_mask[None, :], r, -1e30)
+
+    # Iterative exact top-k selection over E_PAD (E <= 32, K <= 4)
+    # First pass collects chosen indices and unbiased sigmoid values
+    if K == 1:
+        idx0 = tl.argmax(r, axis=1)
+        v0 = tl.sum(tl.where(e_offs[None, :] == idx0[:, None], s, 0.0), axis=1)
+        tl.store(TopkIdx_ptr + t_offs, idx0.to(tl.int32), mask=t_mask)
+        tl.store(Probs_ptr + t_offs, v0.to(Probs_ptr.dtype.element_ty), mask=t_mask)
+    elif K == 2:
+        idx0 = tl.argmax(r, axis=1)
+        m0 = e_offs[None, :] == idx0[:, None]
+        v0 = tl.sum(tl.where(m0, s, 0.0), axis=1)
+        r = tl.where(m0, -1e30, r)
+
+        idx1 = tl.argmax(r, axis=1)
+        m1 = e_offs[None, :] == idx1[:, None]
+        v1 = tl.sum(tl.where(m1, s, 0.0), axis=1)
+
+        inv_s = 1.0 / (v0 + v1 + 1e-20)
+        p0 = v0 * inv_s
+        p1 = v1 * inv_s
+        base = t_offs * 2
+        tl.store(TopkIdx_ptr + base + 0, idx0.to(tl.int32), mask=t_mask)
+        tl.store(TopkIdx_ptr + base + 1, idx1.to(tl.int32), mask=t_mask)
+        tl.store(Probs_ptr + base + 0, p0.to(Probs_ptr.dtype.element_ty), mask=t_mask)
+        tl.store(Probs_ptr + base + 1, p1.to(Probs_ptr.dtype.element_ty), mask=t_mask)
+    elif K == 3:
+        idx0 = tl.argmax(r, axis=1)
+        m0 = e_offs[None, :] == idx0[:, None]
+        v0 = tl.sum(tl.where(m0, s, 0.0), axis=1)
+        r = tl.where(m0, -1e30, r)
+
+        idx1 = tl.argmax(r, axis=1)
+        m1 = e_offs[None, :] == idx1[:, None]
+        v1 = tl.sum(tl.where(m1, s, 0.0), axis=1)
+        r = tl.where(m1, -1e30, r)
+
+        idx2 = tl.argmax(r, axis=1)
+        m2 = e_offs[None, :] == idx2[:, None]
+        v2 = tl.sum(tl.where(m2, s, 0.0), axis=1)
+
+        inv_s = 1.0 / (v0 + v1 + v2 + 1e-20)
+        base = t_offs * 3
+        tl.store(TopkIdx_ptr + base + 0, idx0.to(tl.int32), mask=t_mask)
+        tl.store(TopkIdx_ptr + base + 1, idx1.to(tl.int32), mask=t_mask)
+        tl.store(TopkIdx_ptr + base + 2, idx2.to(tl.int32), mask=t_mask)
+        tl.store(Probs_ptr + base + 0, (v0 * inv_s).to(Probs_ptr.dtype.element_ty), mask=t_mask)
+        tl.store(Probs_ptr + base + 1, (v1 * inv_s).to(Probs_ptr.dtype.element_ty), mask=t_mask)
+        tl.store(Probs_ptr + base + 2, (v2 * inv_s).to(Probs_ptr.dtype.element_ty), mask=t_mask)
+    elif K == 4:
+        idx0 = tl.argmax(r, axis=1)
+        m0 = e_offs[None, :] == idx0[:, None]
+        v0 = tl.sum(tl.where(m0, s, 0.0), axis=1)
+        r = tl.where(m0, -1e30, r)
+
+        idx1 = tl.argmax(r, axis=1)
+        m1 = e_offs[None, :] == idx1[:, None]
+        v1 = tl.sum(tl.where(m1, s, 0.0), axis=1)
+        r = tl.where(m1, -1e30, r)
+
+        idx2 = tl.argmax(r, axis=1)
+        m2 = e_offs[None, :] == idx2[:, None]
+        v2 = tl.sum(tl.where(m2, s, 0.0), axis=1)
+        r = tl.where(m2, -1e30, r)
+
+        idx3 = tl.argmax(r, axis=1)
+        m3 = e_offs[None, :] == idx3[:, None]
+        v3 = tl.sum(tl.where(m3, s, 0.0), axis=1)
+
+        inv_s = 1.0 / (v0 + v1 + v2 + v3 + 1e-20)
+        base = t_offs * 4
+        tl.store(TopkIdx_ptr + base + 0, idx0.to(tl.int32), mask=t_mask)
+        tl.store(TopkIdx_ptr + base + 1, idx1.to(tl.int32), mask=t_mask)
+        tl.store(TopkIdx_ptr + base + 2, idx2.to(tl.int32), mask=t_mask)
+        tl.store(TopkIdx_ptr + base + 3, idx3.to(tl.int32), mask=t_mask)
+        tl.store(Probs_ptr + base + 0, (v0 * inv_s).to(Probs_ptr.dtype.element_ty), mask=t_mask)
+        tl.store(Probs_ptr + base + 1, (v1 * inv_s).to(Probs_ptr.dtype.element_ty), mask=t_mask)
+        tl.store(Probs_ptr + base + 2, (v2 * inv_s).to(Probs_ptr.dtype.element_ty), mask=t_mask)
+        tl.store(Probs_ptr + base + 3, (v3 * inv_s).to(Probs_ptr.dtype.element_ty), mask=t_mask)
+
+
+@triton.jit
+def _sigmoid_bias_topk_bwd_kernel(
+    Logits_ptr,
+    TopkIdx_ptr,
+    GradProbs_ptr,
+    GradPi_ptr,
+    GradLogits_ptr,
+    T,
+    stride_l_t,
+    stride_gl_t,
+    E: tl.constexpr,
+    E_PAD: tl.constexpr,
+    K: tl.constexpr,
+    HAS_GRAD_PI: tl.constexpr,
+    BLOCK_T: tl.constexpr,
+):
+    pid = tl.program_id(0)
+    t_offs = pid * BLOCK_T + tl.arange(0, BLOCK_T)
+    t_mask = t_offs < T
+    e_offs = tl.arange(0, E_PAD)
+    e_mask = e_offs < E
+
+    l_ptrs = Logits_ptr + t_offs[:, None] * stride_l_t + e_offs[None, :]
+    logits = tl.load(l_ptrs, mask=t_mask[:, None] & e_mask[None, :], other=0.0).to(tl.float32)
+    s = tl.sigmoid(logits)
+    s = tl.where(e_mask[None, :], s, 0.0)
+
+    gs = tl.zeros([BLOCK_T, E_PAD], dtype=tl.float32)
+
+    if HAS_GRAD_PI:
+        gpi = tl.load(GradPi_ptr + e_offs, mask=e_mask, other=0.0).to(tl.float32) / T
+        s_sum = tl.sum(s, axis=1)[:, None] + 1e-20
+        sp = s / s_sum
+        dot_pi = tl.sum(gpi[None, :] * sp, axis=1)[:, None]
+        gs += (gpi[None, :] - dot_pi) / s_sum
+
+    if K == 1:
+        idx0 = tl.load(TopkIdx_ptr + t_offs, mask=t_mask, other=0)
+        gp0 = tl.load(GradProbs_ptr + t_offs, mask=t_mask, other=0.0).to(tl.float32)
+        gs += tl.where(e_offs[None, :] == idx0[:, None], gp0[:, None], 0.0)
+    else:
+        # Compute sum of selected sigmoid values S_k and weighted dot product
+        base = t_offs * K
+        s_k = tl.zeros([BLOCK_T], dtype=tl.float32)
+        dot_k = tl.zeros([BLOCK_T], dtype=tl.float32)
+        for m in tl.static_range(K):
+            idx_m = tl.load(TopkIdx_ptr + base + m, mask=t_mask, other=0)
+            gp_m = tl.load(GradProbs_ptr + base + m, mask=t_mask, other=0.0).to(tl.float32)
+            v_m = tl.sum(tl.where(e_offs[None, :] == idx_m[:, None], s, 0.0), axis=1)
+            s_k += v_m
+            dot_k += gp_m * v_m
+        inv_sk = 1.0 / (s_k + 1e-20)
+        mean_gp = dot_k * inv_sk
+        for m in tl.static_range(K):
+            idx_m = tl.load(TopkIdx_ptr + base + m, mask=t_mask, other=0)
+            gp_m = tl.load(GradProbs_ptr + base + m, mask=t_mask, other=0.0).to(tl.float32)
+            dv_m = (gp_m - mean_gp) * inv_sk
+            gs += tl.where(e_offs[None, :] == idx_m[:, None], dv_m[:, None], 0.0)
+
+    gl = gs * s * (1.0 - s)
+    gl_ptrs = GradLogits_ptr + t_offs[:, None] * stride_gl_t + e_offs[None, :]
+    tl.store(gl_ptrs, gl.to(GradLogits_ptr.dtype.element_ty), mask=t_mask[:, None] & e_mask[None, :])
+
+
+class _FusedSigmoidBiasTopKFn(torch.autograd.Function):
+    @staticmethod
+    def forward(
+        ctx,
+        logits: torch.Tensor,
+        expert_bias: torch.Tensor | None,
+        topk: int,
+        out_dtype: torch.dtype,
+        compute_pi: bool,
+    ):
+        logits_c = logits.contiguous()
+        T, E = logits_c.shape
+        E_PAD = triton.next_power_of_2(E)
+        assert E_PAD <= 64 and 1 <= topk <= 4
+        probs = torch.empty((T, topk), device=logits.device, dtype=out_dtype)
+        topk_idx = torch.empty((T, topk), device=logits.device, dtype=torch.int32)
+        pi_sum = torch.zeros((E,), device=logits.device, dtype=torch.float32) if compute_pi else torch.empty(1, device=logits.device, dtype=torch.float32)
+        bias_t = expert_bias.contiguous() if expert_bias is not None else pi_sum
+        BLOCK_T = 64
+        grid = (triton.cdiv(T, BLOCK_T),)
+        _sigmoid_bias_topk_fwd_kernel[grid](
+            logits_c,
+            bias_t,
+            probs,
+            topk_idx,
+            pi_sum,
+            T,
+            logits_c.stride(0),
+            E=E,
+            E_PAD=E_PAD,
+            K=topk,
+            HAS_BIAS=expert_bias is not None,
+            COMPUTE_PI=compute_pi,
+            BLOCK_T=BLOCK_T,
+            num_warps=4,
+        )
+        p_i = pi_sum / float(T) if compute_pi else pi_sum
+        ctx.save_for_backward(logits_c, topk_idx)
+        ctx.E = E
+        ctx.E_PAD = E_PAD
+        ctx.topk = topk
+        ctx.compute_pi = compute_pi
+        ctx.mark_non_differentiable(topk_idx)
+        return probs, topk_idx, p_i
+
+    @staticmethod
+    def backward(ctx, grad_probs: torch.Tensor, _grad_idx, grad_pi: torch.Tensor | None):
+        logits_c, topk_idx = ctx.saved_tensors
+        T, E = logits_c.shape
+        grad_probs_c = grad_probs.contiguous()
+        has_gpi = ctx.compute_pi and (grad_pi is not None)
+        gpi_t = grad_pi.contiguous() if has_gpi else grad_probs_c
+        grad_logits = torch.empty_like(logits_c)
+        BLOCK_T = 64
+        grid = (triton.cdiv(T, BLOCK_T),)
+        _sigmoid_bias_topk_bwd_kernel[grid](
+            logits_c,
+            topk_idx,
+            grad_probs_c,
+            gpi_t,
+            grad_logits,
+            T,
+            logits_c.stride(0),
+            grad_logits.stride(0),
+            E=E,
+            E_PAD=ctx.E_PAD,
+            K=ctx.topk,
+            HAS_GRAD_PI=has_gpi,
+            BLOCK_T=BLOCK_T,
+            num_warps=4,
+        )
+        return grad_logits, None, None, None, None
+
+
+def triton_sigmoid_bias_topk(
+    logits: torch.Tensor,
+    expert_bias: torch.Tensor | None,
+    topk: int,
+    out_dtype: torch.dtype,
+    compute_pi: bool = True,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Fused Triton sigmoid + ALF expert_bias + top-k + renorm + p_i mean (fwd + exact bwd)."""
+    return _FusedSigmoidBiasTopKFn.apply(logits, expert_bias, topk, out_dtype, compute_pi)
+
+
 def compute_routing_indices(
     topk_idx: torch.Tensor, num_experts: int
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Compute GPU-only (tok_ids, inv_order, counts, offs) with ZERO host synchronization.
 
     Avoids torch.bincount (which forces a synchronous cudaStreamSynchronize on CUDA to
-    determine output length) by using 8-bit CUB radix sort + torch.searchsorted +
-    a single fused Triton kernel for (tok_ids, inv_order). Verified zero-sync under
-    ``torch.cuda.set_sync_debug_mode('error')``.
+    determine output length) by using 8-bit CUB radix sort + fused Triton map & binary-search
+    offset kernels. Verified zero-sync under ``torch.cuda.set_sync_debug_mode('error')``.
 
     Args:
         topk_idx: [T, k] int64/int32 expert indices in [0, num_experts)
@@ -429,9 +753,11 @@ def compute_routing_indices(
     _order_to_maps_kernel[(triton.cdiv(M, BLOCK),)](
         order, tok_ids, inv_order, M, K=k, BLOCK=BLOCK, num_warps=4
     )
-    boundaries = torch.arange(num_experts, device=topk_idx.device, dtype=sort_key.dtype)
-    offs = torch.searchsorted(sorted_e, boundaries, right=True).to(torch.int32)
-    counts = torch.diff(offs, prepend=offs.new_zeros(1))
+    offs = torch.empty(num_experts, device=topk_idx.device, dtype=torch.int32)
+    counts = torch.empty(num_experts, device=topk_idx.device, dtype=torch.int32)
+    _sorted_e_to_offs_counts_kernel[(num_experts,)](
+        sorted_e, offs, counts, M, E=num_experts, num_warps=1
+    )
     return tok_ids, inv_order, counts, offs
 
 
