@@ -2,6 +2,14 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-02
+
+**15:50 集群公共数据集刷新备忘（吕凯风老师 `puro-v1` 重建进行中）**
+
+- 微信群同步与集群核查：吕凯风老师于 `12-01 00:38` 提醒 Nemotron 部分仍在微调；我们 `12-01` 全天跑完的 `V2`（`38579+38905` vs `38691`）与 `V3/V3b`（`38642` / `38643` / `38864`）均于 `12-01 03:07` 之后在同一版稳定快照 **`puro-combined-20261201`**（`1.445T` tokens，`12-01 01:05` 发布）上严格配对完成，零跨版本污染。
+- 截至 `12-02 15:48`，吕老师（`vfleaking`）正在 `llm-node[03-06]` 运行新作业 `39390 (puro-v1-tokenize-convert)` 并在 `/cfs/datasets/` 下准备 `.puro-v1-20261202` 暂存目录（用于更精确对齐论文官方 Nemotron 行数/统计）。
+- **操作约束**：在 `/cfs/datasets/puro/` 完成 `puro-v1` 切换前，避免在该路径上启动跨天长跑；后续 M5 / 正式训练与任何新配对实验开跑前，务必先核对并记录 `/cfs/datasets/puro/dataset-info.json` 的最新 `release` 版本号。
+
 ## 2026-12-01
 
 **20:05 24 小时三尺度真 Puro-2B 缩放与验证冲刺圆满收官！（完整终版报告见 [`results/FINAL_SCALING_AND_VERIFICATION_REPORT.md`](../results/FINAL_SCALING_AND_VERIFICATION_REPORT.md)）**
