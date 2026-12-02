@@ -1,0 +1,403 @@
+{
+  "name": "verify_regmix_puro15",
+  "weights": {
+    "pub_en_web_edu": 0.12627,
+    "pub_synthetic_edu": 0.10143,
+    "pub_zh_web_edu": 0.15563,
+    "pub_math": 0.03834,
+    "pub_code": 0.15397,
+    "pub_academic_arxiv": 0.02,
+    "nem_hq_web": 0.14866,
+    "nem_hq_synth": 0.10058,
+    "nem_math_4plus": 0.06606,
+    "nem_synth_code": 0.08906
+  },
+  "tokens": 449970176,
+  "steps": 6866,
+  "elapsed_s": 1935.95,
+  "val_loss": {
+    "pub_en_web_edu": 3.855813,
+    "pub_synthetic_edu": 2.993136,
+    "pub_zh_web_edu": 4.394898,
+    "pub_math": 2.430976,
+    "pub_code": 1.974913,
+    "pub_academic_arxiv": 2.651427,
+    "nem_hq_web": 3.942879,
+    "nem_hq_synth": 3.564241,
+    "nem_math_4plus": 2.013708,
+    "nem_synth_code": 2.027969,
+    "balanced_mean": 2.984996,
+    "puro15_weighted": 3.217716,
+    "natural_weighted": 3.492729
+  },
+  "downstream": {
+    "arc_easy_acc": 0.414,
+    "arc_easy_acc_norm": 0.388,
+    "lambada_acc": 0.139,
+    "lambada_nll": 7.31502,
+    "lambada_ppl": 1502.696
+  },
+  "trajectory": [
+    {
+      "step": 381,
+      "tokens": 24969216,
+      "val": {
+        "pub_en_web_edu": 5.705377,
+        "pub_synthetic_edu": 5.299991,
+        "pub_zh_web_edu": 6.965181,
+        "pub_math": 4.401116,
+        "pub_code": 4.395243,
+        "pub_academic_arxiv": 4.73926,
+        "nem_hq_web": 5.664923,
+        "nem_hq_synth": 5.538465,
+        "nem_math_4plus": 3.842408,
+        "nem_synth_code": 4.411364,
+        "balanced_mean": 5.096333,
+        "puro15_weighted": 5.304406,
+        "natural_weighted": 5.506483
+      }
+    },
+    {
+      "step": 762,
+      "tokens": 49938432,
+      "val": {
+        "pub_en_web_edu": 4.809466,
+        "pub_synthetic_edu": 4.22981,
+        "pub_zh_web_edu": 5.691078,
+        "pub_math": 3.294628,
+        "pub_code": 3.060466,
+        "pub_academic_arxiv": 3.458728,
+        "nem_hq_web": 4.830682,
+        "nem_hq_synth": 4.615229,
+        "nem_math_4plus": 2.844815,
+        "nem_synth_code": 3.097194,
+        "balanced_mean": 3.99321,
+        "puro15_weighted": 4.227153,
+        "natural_weighted": 4.500284
+      }
+    },
+    {
+      "step": 1143,
+      "tokens": 74907648,
+      "val": {
+        "pub_en_web_edu": 4.540882,
+        "pub_synthetic_edu": 3.894711,
+        "pub_zh_web_edu": 5.29649,
+        "pub_math": 3.052806,
+        "pub_code": 2.725278,
+        "pub_academic_arxiv": 3.219001,
+        "nem_hq_web": 4.581049,
+        "nem_hq_synth": 4.323488,
+        "nem_math_4plus": 2.614911,
+        "nem_synth_code": 2.794094,
+        "balanced_mean": 3.704271,
+        "puro15_weighted": 3.936943,
+        "natural_weighted": 4.213433
+      }
+    },
+    {
+      "step": 1524,
+      "tokens": 99876864,
+      "val": {
+        "pub_en_web_edu": 4.404493,
+        "pub_synthetic_edu": 3.696711,
+        "pub_zh_web_edu": 5.127031,
+        "pub_math": 2.921758,
+        "pub_code": 2.544587,
+        "pub_academic_arxiv": 3.108096,
+        "nem_hq_web": 4.449295,
+        "nem_hq_synth": 4.165031,
+        "nem_math_4plus": 2.480541,
+        "nem_synth_code": 2.607334,
+        "balanced_mean": 3.550488,
+        "puro15_weighted": 3.786123,
+        "natural_weighted": 4.063972
+      }
+    },
+    {
+      "step": 1905,
+      "tokens": 124846080,
+      "val": {
+        "pub_en_web_edu": 4.313999,
+        "pub_synthetic_edu": 3.575096,
+        "pub_zh_web_edu": 5.002963,
+        "pub_math": 2.840626,
+        "pub_code": 2.456167,
+        "pub_academic_arxiv": 3.056435,
+        "nem_hq_web": 4.364895,
+        "nem_hq_synth": 4.062379,
+        "nem_math_4plus": 2.414979,
+        "nem_synth_code": 2.505518,
+        "balanced_mean": 3.459306,
+        "puro15_weighted": 3.693885,
+        "natural_weighted": 3.969754
+      }
+    },
+    {
+      "step": 2286,
+      "tokens": 149815296,
+      "val": {
+        "pub_en_web_edu": 4.238856,
+        "pub_synthetic_edu": 3.480372,
+        "pub_zh_web_edu": 4.911313,
+        "pub_math": 2.769405,
+        "pub_code": 2.36649,
+        "pub_academic_arxiv": 2.987966,
+        "nem_hq_web": 4.298315,
+        "nem_hq_synth": 3.985598,
+        "nem_math_4plus": 2.351763,
+        "nem_synth_code": 2.429015,
+        "balanced_mean": 3.381909,
+        "puro15_weighted": 3.617023,
+        "natural_weighted": 3.893689
+      }
+    },
+    {
+      "step": 2667,
+      "tokens": 174784512,
+      "val": {
+        "pub_en_web_edu": 4.181936,
+        "pub_synthetic_edu": 3.418743,
+        "pub_zh_web_edu": 4.846957,
+        "pub_math": 2.719054,
+        "pub_code": 2.307192,
+        "pub_academic_arxiv": 2.927847,
+        "nem_hq_web": 4.247417,
+        "nem_hq_synth": 3.920168,
+        "nem_math_4plus": 2.301226,
+        "nem_synth_code": 2.364604,
+        "balanced_mean": 3.323514,
+        "puro15_weighted": 3.55892,
+        "natural_weighted": 3.835034
+      }
+    },
+    {
+      "step": 3048,
+      "tokens": 199753728,
+      "val": {
+        "pub_en_web_edu": 4.131088,
+        "pub_synthetic_edu": 3.351324,
+        "pub_zh_web_edu": 4.763832,
+        "pub_math": 2.685434,
+        "pub_code": 2.259865,
+        "pub_academic_arxiv": 2.889039,
+        "nem_hq_web": 4.200069,
+        "nem_hq_synth": 3.862778,
+        "nem_math_4plus": 2.261482,
+        "nem_synth_code": 2.315519,
+        "balanced_mean": 3.272043,
+        "puro15_weighted": 3.505901,
+        "natural_weighted": 3.780986
+      }
+    },
+    {
+      "step": 3429,
+      "tokens": 224722944,
+      "val": {
+        "pub_en_web_edu": 4.095004,
+        "pub_synthetic_edu": 3.306964,
+        "pub_zh_web_edu": 4.706439,
+        "pub_math": 2.637795,
+        "pub_code": 2.210054,
+        "pub_academic_arxiv": 2.847358,
+        "nem_hq_web": 4.163074,
+        "nem_hq_synth": 3.82324,
+        "nem_math_4plus": 2.217006,
+        "nem_synth_code": 2.265092,
+        "balanced_mean": 3.227203,
+        "puro15_weighted": 3.461441,
+        "natural_weighted": 3.738954
+      }
+    },
+    {
+      "step": 3810,
+      "tokens": 249692160,
+      "val": {
+        "pub_en_web_edu": 4.04795,
+        "pub_synthetic_edu": 3.241603,
+        "pub_zh_web_edu": 4.646779,
+        "pub_math": 2.598041,
+        "pub_code": 2.165474,
+        "pub_academic_arxiv": 2.822231,
+        "nem_hq_web": 4.12373,
+        "nem_hq_synth": 3.77605,
+        "nem_math_4plus": 2.179951,
+        "nem_synth_code": 2.221916,
+        "balanced_mean": 3.182373,
+        "puro15_weighted": 3.416263,
+        "natural_weighted": 3.693535
+      }
+    },
+    {
+      "step": 4191,
+      "tokens": 274661376,
+      "val": {
+        "pub_en_web_edu": 4.014095,
+        "pub_synthetic_edu": 3.195788,
+        "pub_zh_web_edu": 4.608218,
+        "pub_math": 2.566249,
+        "pub_code": 2.12464,
+        "pub_academic_arxiv": 2.784253,
+        "nem_hq_web": 4.092725,
+        "nem_hq_synth": 3.734405,
+        "nem_math_4plus": 2.146759,
+        "nem_synth_code": 2.179769,
+        "balanced_mean": 3.14469,
+        "puro15_weighted": 3.379454,
+        "natural_weighted": 3.65657
+      }
+    },
+    {
+      "step": 4572,
+      "tokens": 299630592,
+      "val": {
+        "pub_en_web_edu": 3.979009,
+        "pub_synthetic_edu": 3.151084,
+        "pub_zh_web_edu": 4.555313,
+        "pub_math": 2.535306,
+        "pub_code": 2.090765,
+        "pub_academic_arxiv": 2.753217,
+        "nem_hq_web": 4.056229,
+        "nem_hq_synth": 3.696465,
+        "nem_math_4plus": 2.122024,
+        "nem_synth_code": 2.141457,
+        "balanced_mean": 3.108087,
+        "puro15_weighted": 3.342064,
+        "natural_weighted": 3.618554
+      }
+    },
+    {
+      "step": 4953,
+      "tokens": 324599808,
+      "val": {
+        "pub_en_web_edu": 3.945301,
+        "pub_synthetic_edu": 3.10958,
+        "pub_zh_web_edu": 4.52345,
+        "pub_math": 2.505551,
+        "pub_code": 2.062131,
+        "pub_academic_arxiv": 2.724967,
+        "nem_hq_web": 4.026563,
+        "nem_hq_synth": 3.66481,
+        "nem_math_4plus": 2.092084,
+        "nem_synth_code": 2.116477,
+        "balanced_mean": 3.077091,
+        "puro15_weighted": 3.311101,
+        "natural_weighted": 3.587202
+      }
+    },
+    {
+      "step": 5334,
+      "tokens": 349569024,
+      "val": {
+        "pub_en_web_edu": 3.916917,
+        "pub_synthetic_edu": 3.076423,
+        "pub_zh_web_edu": 4.487014,
+        "pub_math": 2.485378,
+        "pub_code": 2.035216,
+        "pub_academic_arxiv": 2.702938,
+        "nem_hq_web": 4.001501,
+        "nem_hq_synth": 3.63153,
+        "nem_math_4plus": 2.06839,
+        "nem_synth_code": 2.086452,
+        "balanced_mean": 3.049176,
+        "puro15_weighted": 3.28284,
+        "natural_weighted": 3.558193
+      }
+    },
+    {
+      "step": 5715,
+      "tokens": 374538240,
+      "val": {
+        "pub_en_web_edu": 3.897637,
+        "pub_synthetic_edu": 3.046061,
+        "pub_zh_web_edu": 4.449009,
+        "pub_math": 2.467111,
+        "pub_code": 2.013346,
+        "pub_academic_arxiv": 2.680352,
+        "nem_hq_web": 3.978712,
+        "nem_hq_synth": 3.608749,
+        "nem_math_4plus": 2.047512,
+        "nem_synth_code": 2.062825,
+        "balanced_mean": 3.025131,
+        "puro15_weighted": 3.258388,
+        "natural_weighted": 3.534031
+      }
+    },
+    {
+      "step": 6096,
+      "tokens": 399507456,
+      "val": {
+        "pub_en_web_edu": 3.876615,
+        "pub_synthetic_edu": 3.022352,
+        "pub_zh_web_edu": 4.424672,
+        "pub_math": 2.450142,
+        "pub_code": 1.994643,
+        "pub_academic_arxiv": 2.66664,
+        "nem_hq_web": 3.962941,
+        "nem_hq_synth": 3.589054,
+        "nem_math_4plus": 2.032957,
+        "nem_synth_code": 2.0485,
+        "balanced_mean": 3.006852,
+        "puro15_weighted": 3.239804,
+        "natural_weighted": 3.515264
+      }
+    },
+    {
+      "step": 6477,
+      "tokens": 424476672,
+      "val": {
+        "pub_en_web_edu": 3.863269,
+        "pub_synthetic_edu": 3.005023,
+        "pub_zh_web_edu": 4.407959,
+        "pub_math": 2.437476,
+        "pub_code": 1.98355,
+        "pub_academic_arxiv": 2.656697,
+        "nem_hq_web": 3.951418,
+        "nem_hq_synth": 3.575961,
+        "nem_math_4plus": 2.021318,
+        "nem_synth_code": 2.037153,
+        "balanced_mean": 2.993982,
+        "puro15_weighted": 3.226808,
+        "natural_weighted": 3.502283
+      }
+    },
+    {
+      "step": 6858,
+      "tokens": 449445888,
+      "val": {
+        "pub_en_web_edu": 3.856338,
+        "pub_synthetic_edu": 2.993848,
+        "pub_zh_web_edu": 4.394629,
+        "pub_math": 2.430648,
+        "pub_code": 1.974791,
+        "pub_academic_arxiv": 2.651436,
+        "nem_hq_web": 3.943514,
+        "nem_hq_synth": 3.56446,
+        "nem_math_4plus": 2.013858,
+        "nem_synth_code": 2.029207,
+        "balanced_mean": 2.985273,
+        "puro15_weighted": 3.21799,
+        "natural_weighted": 3.493058
+      }
+    },
+    {
+      "step": 6866,
+      "tokens": 449970176,
+      "val": {
+        "pub_en_web_edu": 3.855813,
+        "pub_synthetic_edu": 2.993136,
+        "pub_zh_web_edu": 4.394898,
+        "pub_math": 2.430976,
+        "pub_code": 1.974913,
+        "pub_academic_arxiv": 2.651427,
+        "nem_hq_web": 3.942879,
+        "nem_hq_synth": 3.564241,
+        "nem_math_4plus": 2.013708,
+        "nem_synth_code": 2.027969,
+        "balanced_mean": 2.984996,
+        "puro15_weighted": 3.217716,
+        "natural_weighted": 3.492729
+      }
+    }
+  ]
+}
