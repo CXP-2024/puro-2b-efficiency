@@ -1,0 +1,76 @@
+{
+  "description": "Verified 10-domain map (6 Public + 4 Nemotron) for full puro-combined-20261201 Phase 1 (458.9B tokens). Uses prefix-sorted shard lists (shards/ vs nemotron/) so indices are invariant to metadata.json SHA256 shuffling.",
+  "dataset_release": "puro-combined-20261201",
+  "domains": [
+    "pub_en_web_edu",
+    "pub_synthetic_edu",
+    "pub_zh_web_edu",
+    "pub_math",
+    "pub_code",
+    "pub_academic_arxiv",
+    "nem_hq_web",
+    "nem_hq_synth",
+    "nem_math_4plus",
+    "nem_synth_code"
+  ],
+  "domain_source": {
+    "pub_en_web_edu": "shards",
+    "pub_synthetic_edu": "shards",
+    "pub_zh_web_edu": "shards",
+    "pub_math": "shards",
+    "pub_code": "shards",
+    "pub_academic_arxiv": "shards",
+    "nem_hq_web": "nemotron",
+    "nem_hq_synth": "nemotron",
+    "nem_math_4plus": "nemotron",
+    "nem_synth_code": "nemotron"
+  },
+  "natural_phase1_weights": {
+    "pub_en_web_edu": 0.1341,
+    "pub_synthetic_edu": 0.0612,
+    "pub_zh_web_edu": 0.1074,
+    "pub_math": 0.0415,
+    "pub_code": 0.0386,
+    "pub_academic_arxiv": 0.0640,
+    "nem_hq_web": 0.2535,
+    "nem_hq_synth": 0.2387,
+    "nem_math_4plus": 0.0243,
+    "nem_synth_code": 0.0367
+  },
+  "target_puro15_weights": {
+    "pub_en_web_edu": 0.15,
+    "pub_synthetic_edu": 0.06,
+    "pub_zh_web_edu": 0.15,
+    "pub_math": 0.08,
+    "pub_code": 0.07,
+    "pub_academic_arxiv": 0.08,
+    "nem_hq_web": 0.15,
+    "nem_hq_synth": 0.09,
+    "nem_math_4plus": 0.09,
+    "nem_synth_code": 0.08
+  },
+  "train_shard_ranges": {
+    "pub_en_web_edu": [[6860, 10400]],
+    "pub_synthetic_edu": [[2485, 4100]],
+    "pub_zh_web_edu": [[1730, 2450], [4710, 6825]],
+    "pub_math": [[4150, 4675], [11530, 12100]],
+    "pub_code": [[10480, 11500]],
+    "pub_academic_arxiv": [[10, 1700]],
+    "nem_hq_web": [[100, 6800]],
+    "nem_hq_synth": [[7050, 13350]],
+    "nem_math_4plus": [[13520, 14070]],
+    "nem_synth_code": [[14200, 15080]]
+  },
+  "valid_row_ranges": {
+    "pub_en_web_edu": [[28100, 42500]],
+    "pub_synthetic_edu": [[10200, 16750]],
+    "pub_zh_web_edu": [[7100, 10000], [19300, 27950]],
+    "pub_math": [[17000, 19100], [47200, 49100]],
+    "pub_code": [[42900, 47050]],
+    "pub_academic_arxiv": [[50, 6950]],
+    "nem_hq_web": [[0, 27800]],
+    "nem_hq_synth": [[29000, 54800]],
+    "nem_math_4plus": [[55700, 57500]],
+    "nem_synth_code": [[58350, 61400]]
+  }
+}
