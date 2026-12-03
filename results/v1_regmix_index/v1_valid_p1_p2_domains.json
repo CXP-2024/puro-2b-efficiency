@@ -1,0 +1,40 @@
+{
+  "valid_phase1": {
+    "shards": 27,
+    "rows": 107415,
+    "tokens_M": 439.97,
+    "counts": {
+      "en_web_synth": 57300,
+      "zh_web_edu": 20626,
+      "code": 10185,
+      "math": 11875,
+      "academic_arxiv": 7429
+    },
+    "frac": {
+      "en_web_synth": 0.53345,
+      "zh_web_edu": 0.19202,
+      "code": 0.09482,
+      "math": 0.11055,
+      "academic_arxiv": 0.06916
+    }
+  },
+  "valid_phase2": {
+    "shards": 58,
+    "rows": 234621,
+    "tokens_M": 961.01,
+    "counts": {
+      "en_web_synth": 108176,
+      "zh_web_edu": 37378,
+      "code": 17729,
+      "math": 70721,
+      "academic_arxiv": 617
+    },
+    "frac": {
+      "en_web_synth": 0.46107,
+      "zh_web_edu": 0.15931,
+      "code": 0.07556,
+      "math": 0.30143,
+      "academic_arxiv": 0.00263
+    }
+  }
+}

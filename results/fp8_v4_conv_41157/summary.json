@@ -1,0 +1,34 @@
+{
+  "job_id": 41157,
+  "model": "0.35B MoE 16x288 k=2 (28L, H=768, GBS=512, 250 steps = 524M tok, LR 0.006 -> 1e-5)",
+  "dataset": "puro-historical-v1-20261202",
+  "dataset_sha256": "0a6d2f6e41e5252c43960b0cafe8e2343bfa52064bfefe8275f606418a3fc632",
+  "v3_bf16exp": {
+    "val_loss": {
+      "100": 5.114578,
+      "200": 3.805239,
+      "250": 3.593706
+    },
+    "final_ppl": 36.3686,
+    "final_grad_norm": 0.415,
+    "final_lb_loss": 1.047487,
+    "nan_iters": 0,
+    "skipped_iters": 0,
+    "med_iter_ms": 7649.1
+  },
+  "v4_fp8exp": {
+    "val_loss": {
+      "100": 5.124472,
+      "200": 3.815428,
+      "250": 3.601930
+    },
+    "final_ppl": 36.6689,
+    "final_grad_norm": 0.412,
+    "final_lb_loss": 1.050961,
+    "nan_iters": 0,
+    "skipped_iters": 0,
+    "med_iter_ms": 8158.5
+  },
+  "delta_iter250_nats": 0.008224,
+  "delta_iter250_pct": 0.229
+}
