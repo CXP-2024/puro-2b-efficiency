@@ -162,6 +162,14 @@ if [[ "$TRUNK_DONE" == "0" ]]; then
   bash scripts/run_proxy.sh --timing-log-level 0 --seed 42 "${MOE_ARGS[@]}"
 fi
 
+if [[ "$BRANCH_LIST" == "none" || -z "$BRANCH_LIST" ]]; then
+  echo ">>> [STAGE 2: SKIPPED — BRANCH_LIST=${BRANCH_LIST}]"
+  echo "Dataset sha256 AFTER: $(sha256sum /cfs/datasets/puro/dataset-info.json)"
+  echo "=== WSD TRUNK-ONLY COMPLETE: SCALE=${SCALE} KIND=${KIND} ==="
+  date
+  exit 0
+fi
+
 IFS=',' read -ra BSTEPS <<< "$BRANCH_LIST"
 BIDX=1
 for BSTEP in "${BSTEPS[@]}"; do

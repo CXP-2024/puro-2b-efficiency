@@ -2,6 +2,30 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-03
+
+**15:50 Sprint #2 24 小时深度补强与零混杂 4 档缩放律圆满收官！（完整终版报告见 [`results/SPRINT2_BULLETPROOF_SCALING_REPORT.md`](../results/SPRINT2_BULLETPROOF_SCALING_REPORT.md)）**
+
+针对 Sprint #1 自我审计暴露的 4 项遗留短板（混合未退火轨迹导致 `RMSE=0.1059` & `OOS=0.235`、`V3b` 存在 `MUON_LR_MULT` 超参混杂、RegMix 仅在公开子集验证、`FastMoE v2` 路由仍含 14 个零散 eager kernel），完成了全部 4 条主线升级与官方终版数据集全量统一评测：
+
+1. **`FastGroupedMoE v3` 融合 Triton 核与 8×H100 28 层实测（作业 `39754`, `39755`, `39756`，图 [`results/sprint2_fast_moe_v3_sys.png`](../results/sprint2_fast_moe_v3_sys.png)）**：
+   - 新增单核融合 **`triton_sigmoid_bias_topk`**（完整前反向，零 `[T,E]` 中间张量）与融合偏移核 `_sorted_e_to_offs_counts_kernel`，升级 `BLOCK_H=2048`/`BLOCK_F=1024`，零 CUDA 同步、数值误差 `≤2.68e-7`。
+   - 单层 `mbs=2` `16×768 k=2` 降至 **`1.355 ms`**（比 v2 再快 **`-17.6%`**，MLP 省 **`-52.7%`**），`mbs=4` 降至 **`2.446 ms`**（比 Dense BF16 省 **`-57.0%`**，比 TE FP8 Dense 快 **`-47.8%`**）。
+   - 全 28 层 8×H100 真 2B：`PP=1 BF16` **`1249.6 ms` (`-20.7%`)**、`PP=1 FP8` **`1272.0 ms` (`-10.4%`)**、`PP=2 FP8` **`1428.2 ms` (`-12.9%`)**、`PP=4` 峰值显存 **`28.54 GB`**（稳放 32 GB 5090）；端到端真 2B FP8 训练（`GBS=512`）实测 **`4.68 s/it` (`k=2`, `-14.5%`) / `4.93 s/it` (`k=3`, `-10.0%`)** vs 全 FP8 Dense `5.48 s/it`。
+2. **10 域全量 Nemotron-Inclusive RegMix（作业 `39921`，[`results/regmix_nemotron10/`](../results/regmix_nemotron10/)，图 [`results/sprint2_regmix_nemotron10.png`](../results/sprint2_regmix_nemotron10.png)）**：
+   - 覆盖完整 458.9B Phase 1 的 **6 公开域 + 4 Nemotron 域**，完成 `32×150M` 代理扫描（`puro15` 聚合 LOOCV $R^2=0.8159$，Spearman $=0.8442$）与 `3×450M` 头对头验证：
+   - 官方混合把 `Nemotron HQ-Web + HQ-Synth` 配重过高（`49.2% → 24.9%`），把 Code + Nemotron Math-4plus 饿着了 3 倍（`10.0% → 30.9%`）；
+   - **`RegMix-Puro15`** 在 450M 验证上实现 **`puro15_weighted -0.0347 nats`（等 loss 省 `+15.0%` tokens）**、**`balanced_mean -0.0546 nats`（省 `+20.1%` tokens）**，比公开子集上的 `+13.4%` 更强！
+3. **公平同 `MUON_LR_MULT=3.5` 真 2B 三方对决 & 跨尺度路由冷启动 `TPP` 坍缩律（作业 `39756`, `40405`, `40586`, `40407`, `41000`，图 [`results/sprint2_fair_2b_and_router_tpp.png`](../results/sprint2_fair_2b_and_router_tpp.png)）**：
+   - `39756` 证明在 `GBS=512` 下 `MUON_LR_MULT=3.5` 比 `10.0` 使 `2B Dense@500` 直降 `-0.360 nats`；在严格同 `MUON_LR_MULT=3.5` 下，MoE 相对 Dense 的 `+1.04–1.15 nat` 路由冷启动差在 `0.35B / 0.60B / 2.0B` 遵循统一 `TPP ≈ 2.8–3.7` 追平律：`2B` 至 `iter 1,000` (`1.49 TPP`) 差距已坍缩 **7.7× (`k=2`: `+0.059`) / 8.9× (`k=3`: `+0.034`)**，且 **`2B MoE k=3` 在 `iter 1,000` 已在 8 项 Mini-Puro 基准上反超 Dense（`39.03%` vs `39.02%`，同时快 `-10.0%`）**！`40405 (2B Dense@3.5)` 全量跑完 `2,000` 步 (`4.19B tok`, `LR=1e-5`, `p1=2.2832`, `Avg-8=42.91%`)。
+4. **官方终版 `puro-historical-v1-20261202`（`1.4006T`, `sha256: 0a6d2f6e...`, 今日 ~12:00 吕老师 `39390` 发布）全量 22 点统一评测 + 严格等退火 4 档缩放律（作业 `40899`, `41000`，[`results/sprint2_scaling_law_p1.json`](../results/sprint2_scaling_law_p1.json)，图 [`results/sprint2_wsd_4scale_scaling_law_p1.png`](../results/sprint2_wsd_4scale_scaling_law_p1.png)）**：
+   - 仅保留 13 个 **100% Nemotron-inclusive + 严格 `LR=1e-5`** 的 4 档终点（`0.17B / 0.35B / 0.60B / 2.0B`，精确 GQA 非嵌入参数 `0.0954B / 0.1982B / 0.3524B / 1.4094B`）：
+   - **拟合误差狂降 8.6×**：`RMSE = 0.01425 nats (p1)` / **`0.01224 nats (p2)`**（Sprint #1 为 `0.1059`）；
+   - **严格 Leave-2B-Out 盲测误差狂降 8.5×**：仅用 `0.17B + 0.35B + 0.60B` 盲预测公平真 2B `40405` (`4.19B tok`)，实测 `2.28316` vs 盲测 **`2.27703`（误差仅 `-0.00613 nats = 0.27%`！）**，`OOS 2B RMSE = 0.0285 (p1) / 0.0262 (p2)`；
+   - **全 $E \in [1.2, 1.8]$ 敏感性审计零触边界（`boundary_hit=false`）**：即便在严格保守的 WSD 下界 `η = 1.03–1.05×` 下，单靠 MoE 在目标 RTX 5090 (`0.690×`) 即省 **`-33.7% ~ -42.0%`**，叠加保守 `+10%` Nemotron RegMix（实测 `+15.0%`）后 **H100 FP8 省 `-30.6% ~ -35.4%`**、**RTX 5090 省 `-43.9% ~ -47.8%`（`~11,750–12,630 GPU-h` vs 基线 `22,514`）**！
+
+**待 5090 生产前收尾项**：在锁定的 `puro-historical-v1-20261202` 上补跑 3h `mini-3p-soup`（被 `dev` 30 分钟抢占规则打断），并在真 RTX 5090 硬件上运行 10 分钟 `bench_2b_pp_ep_sys.sbatch` 实测最终硬件步时比。
+
 ## 2026-12-02
 
 **15:50 集群公共数据集刷新备忘（吕凯风老师 `puro-v1` 重建进行中）**

@@ -1,0 +1,61 @@
+{
+  "label": "v1f_0b6_dn_21b",
+  "checkpoint": "/home/pcx/projects/puro/runs/v2_0b6_31b_dense/ckpt",
+  "iteration": 10000,
+  "soup_steps": null,
+  "fast_moe": "0",
+  "tasks": {
+    "arc_easy": {
+      "n": 2376,
+      "acc": 0.640993,
+      "acc_norm": 0.589646,
+      "elapsed_s": 6.06
+    },
+    "arc_challenge": {
+      "n": 1172,
+      "acc": 0.295222,
+      "acc_norm": 0.329352,
+      "elapsed_s": 2.34
+    },
+    "hellaswag": {
+      "n": 10042,
+      "acc": 0.355407,
+      "acc_norm": 0.432981,
+      "elapsed_s": 36.87
+    },
+    "lambada_openai": {
+      "n": 5153,
+      "acc": 0.366389,
+      "ppl": 24.5672,
+      "mean_nll": 3.201413,
+      "elapsed_s": 4.86
+    },
+    "piqa": {
+      "n": 1838,
+      "acc": 0.677911,
+      "acc_norm": 0.686072,
+      "elapsed_s": 1.79
+    },
+    "winogrande": {
+      "n": 1267,
+      "acc": 0.545383,
+      "elapsed_s": 0.88
+    },
+    "mmlu": {
+      "n": 14042,
+      "acc": 0.241632,
+      "elapsed_s": 14.78
+    },
+    "ceval": {
+      "n": 1346,
+      "acc": 0.271917,
+      "elapsed_s": 1.2
+    }
+  },
+  "avg_3bench": 0.463005,
+  "avg_all": 0.432922,
+  "valid_loss": {
+    "overall_valid": 2.317119
+  },
+  "valid_phase2_loss": 2.357508
+}
