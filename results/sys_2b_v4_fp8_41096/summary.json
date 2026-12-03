@@ -1,0 +1,34 @@
+{
+  "dense_fp8_pp1_mbs4_g512": {
+    "iter_ms": 5441.6,
+    "peak_gb": 49.93
+  },
+  "dense_fp8_pp2_mbs4_g256": {
+    "iter_ms": 3101.0,
+    "peak_gb": 47.96
+  },
+  "v3_k2_bf16exp_pp1_mbs4_g512": {
+    "iter_ms": 4721.9,
+    "peak_gb": 53.43
+  },
+  "v3_k3_bf16exp_pp1_mbs4_g512": {
+    "iter_ms": 5033.1,
+    "peak_gb": 58.91
+  },
+  "v4_k2_fp8exp_pp1_mbs4_g512": {
+    "iter_ms": 4824.7,
+    "peak_gb": 56.2
+  },
+  "v4_k2_fp8exp_pp2_mbs4_g256": {
+    "iter_ms": 2693.2,
+    "peak_gb": 51.28
+  },
+  "v4_k2_fp8exp_pp4_mbs2_g256": {
+    "iter_ms": 4287.7,
+    "peak_gb": 29.52
+  },
+  "v4_k3_fp8exp_pp1_mbs4_g512": {
+    "iter_ms": 5061.2,
+    "peak_gb": 61.02
+  }
+}

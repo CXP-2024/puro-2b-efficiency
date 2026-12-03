@@ -122,8 +122,32 @@ def build_fast_grouped_experts(num_local_experts: int, config):
                 setattr(p, "expert_tp", False)
             setattr(self.weight_fc1, "is_swiglu_fc1_batched", True)
 
-        def forward(self, x_perm: torch.Tensor, offs: torch.Tensor) -> torch.Tensor:
-            fc1_out = torch._grouped_mm(x_perm, self.weight_fc1.transpose(1, 2), offs=offs)
+        def forward(
+            self,
+            x_in: torch.Tensor,
+            offs: torch.Tensor,
+            fp8_meta: tuple | None = None,
+        ) -> torch.Tensor:
+            if fp8_meta is not None:
+                from .fp8_triton_ops import fast_fp8_grouped_experts_forward
+
+                probs, tok_ids, dst_row, inv_dst, counts, pad_starts, pad_counts, pad_offs, m_pad_max, topk = fp8_meta
+                return fast_fp8_grouped_experts_forward(
+                    x_in,
+                    probs,
+                    self.weight_fc1,
+                    self.weight_fc2,
+                    tok_ids,
+                    dst_row,
+                    inv_dst,
+                    counts,
+                    pad_starts,
+                    pad_counts,
+                    pad_offs,
+                    m_pad_max,
+                    topk,
+                )
+            fc1_out = torch._grouped_mm(x_in, self.weight_fc1.transpose(1, 2), offs=offs)
             act_out = triton_swiglu(fc1_out)
             return torch._grouped_mm(act_out, self.weight_fc2.transpose(1, 2), offs=offs)
 
@@ -207,8 +231,26 @@ def fast_moe_layer_forward(moe_layer, hidden_states: torch.Tensor, padding_mask=
             topk_vals, topk_idx = torch.topk(logits, k, dim=-1)
             probs = torch.softmax(topk_vals, dim=-1).to(x_2d.dtype)
 
-    # 2. GPU-only routing indices (8-bit radix sort + fused Triton maps + searchsorted, zero host sync)
-    tok_ids, inv_order, counts, offs = compute_routing_indices(topk_idx, E)
+    # Optional DeepSeek-V3 routed_scaling_factor (e.g. 2.0 / 2.5 to match Dense MLP init output variance)
+    topk_scale = getattr(cfg, "moe_router_topk_scaling_factor", None)
+    _env_ts = os.environ.get("PURO_MOE_TOPK_SCALE", "").strip()
+    if _env_ts:
+        topk_scale = float(_env_ts)
+    if topk_scale is not None and float(topk_scale) != 1.0:
+        probs = probs * float(topk_scale)
+
+    use_fp8_experts = os.environ.get("PURO_FAST_MOE_FP8", "0") == "1"
+
+    # 2. GPU-only routing indices (zero host sync)
+    if use_fp8_experts:
+        from .fp8_triton_ops import compute_padded_routing_indices
+
+        tok_ids, dst_row, inv_order, counts, pad_starts, pad_counts, pad_offs, m_pad_max = (
+            compute_padded_routing_indices(topk_idx, E, align=16)
+        )
+        offs = pad_offs
+    else:
+        tok_ids, inv_order, counts, offs = compute_routing_indices(topk_idx, E)
 
     # Accumulate token counts for Megatron's distributed expert_bias update (in finalize_model_grads).
     # Optional DeepSeek-V3 annealing freeze: set PURO_MOE_BIAS_FREEZE_FRAC=0.90 to freeze bias in final 10%.
@@ -285,9 +327,13 @@ def fast_moe_layer_forward(moe_layer, hidden_states: torch.Tensor, padding_mask=
             )
 
     # 4. Zero-atomic Triton permute -> experts.__call__ (triggers DDP pre-hook!) -> weighted unpermute
-    x_perm = fast_moe_permute(x_2d, tok_ids, inv_order, k)
-    fc2_out = moe_layer.experts(x_perm, offs)
-    out = fast_moe_unpermute_weighted(fc2_out, probs, inv_order, k)
+    if use_fp8_experts:
+        fp8_meta = (probs, tok_ids, dst_row, inv_order, counts, pad_starts, pad_counts, pad_offs, m_pad_max, k)
+        out = moe_layer.experts(x_2d, offs, fp8_meta)
+    else:
+        x_perm = fast_moe_permute(x_2d, tok_ids, inv_order, k)
+        fc2_out = moe_layer.experts(x_perm, offs)
+        out = fast_moe_unpermute_weighted(fc2_out, probs, inv_order, k)
 
     # 5. Optional Shared Expert (DeepSeekMoE style, reusing Megatron's SharedExpertMLP)
     if moe_layer.use_shared_expert:

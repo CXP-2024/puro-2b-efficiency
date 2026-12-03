@@ -278,13 +278,34 @@ index 5cfea1e8a..f7b084616 100644
          def custom_forward(hidden_states, intermediate_tensors=None, padding_mask=None):
              try:
 diff --git a/pretrain_gpt.py b/pretrain_gpt.py
-index bdc2b417e..01b637bf6 100644
+index bdc2b417e..5443ba579 100644
 --- a/pretrain_gpt.py
 +++ b/pretrain_gpt.py
-@@ -380,6 +380,105 @@ class CustomGPTDataset:
+@@ -6,6 +6,7 @@
+ import time
+ _PROGRAM_START_TIME = time.time()
+ 
++from collections import OrderedDict
+ import json
+ import sys
+ 
+@@ -380,6 +381,118 @@ class CustomGPTDataset:
          )
  
          self.cur_file_idx = -1
++        self._regmix_order = None
++        self._regmix_cache = OrderedDict()
++        self._regmix_cache_max = int(os.environ.get("PURO_REGMIX_LRU", "96"))
++        _regmix_path = os.environ.get("PURO_REGMIX_ORDER_NPY", "").strip()
++        if _regmix_path and type(self) is CustomGPTDataset and os.path.exists(_regmix_path):
++            self._regmix_order = np.load(_regmix_path, mmap_mode='r')
++            assert self._regmix_order.ndim == 2 and self._regmix_order.shape[1] == 2, (
++                f"Expected [N, 2] int32 (shard_idx, local_row) in {_regmix_path}, got {self._regmix_order.shape}"
++            )
++            print_rank_0(
++                f"=== {self.__class__.__name__} PURO_REGMIX_ORDER_NPY active: {_regmix_path} "
++                f"(rows={len(self._regmix_order):,}, lru={self._regmix_cache_max}) ==="
++            )
 +        self.stripe_width = int(os.environ.get("PURO_STRIPE_SHUFFLE", "0"))
 +        self.stripe_seed = int(os.environ.get("PURO_STRIPE_SEED", "42"))
 +        self._stripe_cur_group = -1
@@ -387,7 +408,7 @@ index bdc2b417e..01b637bf6 100644
  
      def __len__(self):
          return self.size
-@@ -390,7 +489,41 @@ class CustomGPTDataset:
+@@ -390,7 +503,54 @@ class CustomGPTDataset:
              idx -= self.sample_index_offset
          return idx % self.real_size
  
@@ -424,6 +445,19 @@ index bdc2b417e..01b637bf6 100644
 +        return self._stripe_mmaps[slot][row]
 +
      def _get_sequential_sample(self, idx):
++        if self._regmix_order is not None:
++            ridx = self._logical_to_real_idx(idx) % len(self._regmix_order)
++            s_idx = int(self._regmix_order[ridx, 0])
++            l_row = int(self._regmix_order[ridx, 1])
++            arr = self._regmix_cache.get(s_idx)
++            if arr is None:
++                if len(self._regmix_cache) >= self._regmix_cache_max:
++                    self._regmix_cache.popitem(last=False)
++                arr = np.load(os.path.join(self.dirname, self.file_list[s_idx]), mmap_mode='r')
++                self._regmix_cache[s_idx] = arr
++            else:
++                self._regmix_cache.move_to_end(s_idx)
++            return arr[l_row]
 +        if self.stripe_width > 0 and len(self.file_list) > 1:
 +            return self._get_stripe_sample(idx)
          logical_idx = idx

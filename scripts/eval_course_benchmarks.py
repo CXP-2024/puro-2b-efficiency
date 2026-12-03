@@ -73,6 +73,12 @@ def add_eval_args(parser):
         help="Optional comma-separated checkpoint steps to weight-average in memory (Puro-2B soup)",
     )
     group.add_argument(
+        "--eval-soup-freeze-router",
+        action="store_true",
+        default=False,
+        help="When souping MoE checkpoints, keep router weights & expert_bias from the final step instead of averaging them",
+    )
+    group.add_argument(
         "--eval-tokenizer-path",
         type=str,
         default="/cfs/datasets/puro/tokenizer/tokenizer.json",
@@ -844,6 +850,14 @@ def main():
                         avg_sd[k].add_(v.detach().float())
         for k, dt in orig_dtypes.items():
             avg_sd[k] = (avg_sd[k] / float(len(steps))).to(dt)
+        if args.eval_soup_freeze_router:
+            last_sd = model_list[0].state_dict()
+            kept = 0
+            for k, v in last_sd.items():
+                if "router" in k or "expert_bias" in k:
+                    avg_sd[k] = v.detach().clone() if torch.is_tensor(v) else v
+                    kept += 1
+            print_rank_0(f"[EVAL SOUP] Kept {kept} router/bias tensors from final step {steps[-1]} (freeze-router mode)!")
         model_list[0].load_state_dict(avg_sd, strict=False)
         print_rank_0(f"[EVAL SOUP] Loaded {len(steps)}-checkpoint weight average cleanly!")
     elif args.load is not None:
