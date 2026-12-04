@@ -2,6 +2,27 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-04
+
+**15:45 Sprint #3 24 小时生产级系统与算法全链路闭环收官！（完整终版报告见 [`results/SPRINT3_PRODUCTION_REPORT.md`](../results/SPRINT3_PRODUCTION_REPORT.md)）**
+
+全部实验 100% 锁定官方终版数据集 `puro-historical-v1-20261202`（`1.4006T`，`sha256: 0a6d2f6e...`），四大生产化主线全部以集群硬数据收官：
+
+1. **`FastGroupedMoE v4.1` 融合 Triton FP8 引擎 + 28L 8×H100 矩阵 + 250 步收敛门控（作业 `41091`, `41094`, `41096`, `41157`，图 [`results/sprint3_fp8_v41_roofline.png`](../results/sprint3_fp8_v41_roofline.png)）**：
+   - 基于 H100 逐算子剖面实证（`41091`），确立 **Hybrid 4/6 FP8**（FP8 前向/dgrad + BF16 wgrad）为最优设计，落地 4 个单遍融合 Triton 核（含利用 `amax(|p·g|)=|p|·amax(|g|)` 的反向融合核）与步级 FP8 权重缓存（`(data_ptr, _version, curr_iteration)`）。
+   - 单层 `mbs=4` 提速至 **`2.396 ms`（比 TE FP8 Dense 快 `-49.7%`，比 `v3 BF16` 快 `-7.1%`；`eff16 = 2.442 ms, -5.3%`）**，10 空专家零 CUDA 同步 `PASS`；明确屋顶线边界（`mbs=2` 下 `v3 BF16` 更优，`mbs=4` 下 `v4.1 FP8` 全线反超）。
+   - 全 28 层 8×H100 系统矩阵（`41096`）：**`v3 BF16 k=2` (`4721.9 ms`, `-13.2%`, `53.43 GB`) 为 H100 帕累托最优**，**`v4.1 FP8 k=2` (`-11.3%` PP=1 / `-13.2%` PP=2)** 在 `PP=4 mbs=2` 下峰值显存仅 **`29.52 GB < 32 GB` RTX 5090 上限**；250 步全退火收敛门控（`41157`）误差仅 **`+0.0082 nats (+0.229%)`，0 NaN、0 跳步**。
+2. **DeepSeek-V3 路由缩放因子（`PURO_MOE_TOPK_SCALE=2.5`）零成本修复与真 2B 零样本迁移（作业 `41134`, `41424`, `41425`, `42062..42139`, `42453`, `42454`，图 [`results/sprint3_router_scale_0b35_to_2b.png`](../results/sprint3_router_scale_0b35_to_2b.png)）**：
+   - 第一性原理推导指出 `L1 top-k=2 + F_e=F_dense/8` 使初始 FFN 方差缩水至 Dense 的 `1/16`，`scale=2.5` 零额外 FLOPs 恢复 `6.25×` 方差；`0.35B` 四路消融将 `it50` 冷启动坑砍掉 **`-61.8%`**、`it300` 终局差缩水 **`-80.7%`**（白赚 **`-0.0847 nats`**）。
+   - 零样本迁移至真 Puro-2B（`3.09B` 总参、`MUON_LR_MULT=3.5`、`4×H100 MBS=4`，同锁死 v1 Dense 对照 `42138–42139`）：`k=2` 步时 **`9.15 s/it` (`-16.1% ~ -16.7%`)**、`k=3` **`9.80 s/it` (`-10.1% ~ -10.7%`)** vs Dense `10.90 s/it`；同数据集 `it750` (`1.57B` tok) 时 `k=3` 与 Dense 差距坍缩 **`-89.9%`** 至 **`+0.0051 nats`（几乎追平！）**；统一锁定 v1 八基准评测中，`it1000` 时 **`k=3 s=2.5` 已双杀 Dense（`Val P1 2.5330` vs `2.5543`，`Val P2 2.5716` vs `2.5826`）**、`k=2 s=2.5` 追平 Dense（`2.5549`）；`it1500`（仅 `3.15B` tok、未退火）时 **`k=3`（`Avg-8 41.11%, Avg-3 43.06%, Val P1 2.3677`）与 `k=2`（`Avg-8 40.76%, Avg-3 42.25%, Val P1 2.3884`）均以少 40% tokens 反超 Sprint #2 `k=2 s=1.0 @ 5.24B`（`40.00%, 2.4787`）**！
+3. **真 `Puro-Megatron` 行级无重复 `RegMix-Puro15` 落地锁定 v1（作业 `41068`, `41197`, `41292..41840`, `41971`, `42057`，图 [`results/sprint3_regmix_v1_0b6_h2h.png`](../results/sprint3_regmix_v1_0b6_h2h.png)）**：
+   - `75.5s` 扫完 `4,000` 分片（`67.11B` tok）构建 64-shard 块局部零重复索引（`24.38B` 唯一 token，各域 `epochs ≤ 0.93×`，`99.9%+` mmap LRU 命中率），且审计 `valid/phase1` vs `valid/phase2` 证实零 Phase-2 信息的 `RegMix-Puro15` 独立复现了官方 Phase-2 四大宏域迁移方向（EN/ZH 降、STEM 暴涨、ArXiv 砍 27×）。
+   - 真 `0.6B MoE` (`10.49B` tok, `LR → 1e-5`) 头对头在自然 `valid/phase1` 上拿下 **10/10 连续完胜**，终测 **`Avg-3 +1.14%`（`47.18%` vs `46.04%`）**、**`Avg-8 +0.44%`（`43.02%` vs `42.58%`）**（`ARC-E +2.61%`、`ARC-C +2.21%`、`C-Eval +0.89%`），以 `3.3×` 更小模型超越 Sprint #2 `2.0B Dense @ 4.19B`（`42.91%`）！
+4. **官方完整三阶段课程 + 冻结路由 6-Ckpt MoE Soup（作业 `41841`, `41842`, `41843`, `42058`，图 [`results/sprint3_3phase_soup_v1.png`](../results/sprint3_3phase_soup_v1.png)）**：
+   - `0.6B MoE` 完整跑通 `Phase 1 (power-0.5) → Phase 2 (linear + Bias-Freeze@90%) → Phase 3 (const LR)`（总 `6.08B` tok），跨阶段零路由抖动（`Val P2 -0.2572 nats`）；新增 `--eval-soup-freeze-router` 严格击败均匀 MoE Soup（**`Avg-3 40.55%` 全场最高**，`+0.10%` vs 均匀 Soup、`+0.12%` vs P3 单点），并定位生产建议：Phase 3 恒定 LR 应保持退火底值 `1e-5–2e-5`（勿回升至 `5e-5`）。
+
+**唯一待 5090 生产前检查项**：RTX 5090 集群开放后执行 10 分钟 `bench_2b_pp_ep_sys.sbatch` 实测 `PURO_FAST_MOE_FP8=0` vs `1`，锁定最终 5090 硬件步时比即可直接发车 `1.4T` 正式训练。
+
 ## 2026-12-03
 
 **15:50 Sprint #2 24 小时深度补强与零混杂 4 档缩放律圆满收官！（完整终版报告见 [`results/SPRINT2_BULLETPROOF_SCALING_REPORT.md`](../results/SPRINT2_BULLETPROOF_SCALING_REPORT.md)）**

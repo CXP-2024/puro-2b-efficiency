@@ -1,6 +1,6 @@
 # 计划
 
-最后更新：2026-12-01（已完成全部三尺度 `0.17B → 0.6B → 真 Puro-2B` 验证、8×H100 `PP=1/2/4` 32 GB 显存验证、3 尺度 2D 缩放律与 1.4T 95% CI 推算，待 5090 实测 M5 与最终交付 M6）
+最后更新：2026-12-04（Sprint #1–#3 全部算法与 H100 生产系统主线闭环：零混杂 4 档缩放律、`FastGroupedMoE v3/v4.1` FP8 引擎、DeepSeek-V3 `scale=2.5` 真 2B 零样本迁移、锁定 v1 行级无重复 `RegMix-Puro15` 与三阶段 + 冻结路由 6-Ckpt Soup 均已收官，仅剩 5090 开放后 10 分钟 M5 硬件复测与最终交付 M6）
 
 ## 1. 问题
 
@@ -109,5 +109,11 @@ MoE 的收益依赖“容量受限”这个前提，所以代理实验必须在�
   - **V3/V3b（真 Puro-2B `28L/2048H untied` 头对头，`38642/38643/38864`）**：实测抓出并修复 `optimizer.py` 漏传 FP32 `main_param` 3D 专家属性 Bug（专家间 `fc2` 范数漂移从 `1.585×` 锁死至 **`1.0025×`**），叠加 `1/√(E/k)=0.35` 专家步长缩放后，**真实 8×H100 步时比全 FP8 2B Dense 快 `-13.7%`**（`4.79s` vs `5.55s`），`18/19` 个验证点胜出（`iter 4750` 仍领先 `-0.0373` nats），中点 `5.24B` tok 在 8 项 Mini-Puro 下游基准拿下 **7/8 胜（Avg-8 `+1.32%`, Avg-3 `+2.73%`）**！
   - **V2（新 1.445T Nemotron 深度过训 `0.6B` + Checkpoint Soup，`38579+38905` vs `38691`）**：同 `MUON_LR_MULT=3.0` 下 `0.6B MoE` 豪取 **`19/20`** 验证点领先且步时快 `-9.2%`（`21B` tok 处 Avg-3 `+1.19%`）；`31.5B` tok（`83.5 tok/p`）仅用 220M 激活参数即以 **Avg-8 `45.75%`** 反超 `2B Dense @ 10.5B` (`45.56%`)；`Soup-2` 零崩溃且刷新 `ARC-C 34.73%` / `WinoGrande 57.06%`。
   - **三尺度 2D 缩放律（`0.17B × 0.6B × 2.0B → 1.4T`）**：`η = 1.227×`，1.4T 等损失 token 比 `0.897×`（95% CI `[0.782×, 0.969×]`），**单靠 MoE 预估 RTX 5090 省 `+38.1%`（95% CI `[+33.1%, +46.0%]`，连下界也突破 30% 目标！）**，叠加保守 8% RegMix 达 **`+43.1%`（`~12,810` vs `22,514 GPU-h`）**。
-- [ ] M5：RTX 5090 上的吞吐实测（复跑 `bench_s1_*.py` + `FastGroupedMoE v2` BF16 / Fused Triton FP8 / TE 2.21）与最终 5090 换算
+- [x] M4c（Sprint #2 零混杂 4 档缩放律与 10 域 Nemotron RegMix，2026-12-03，见 [results/SPRINT2_BULLETPROOF_SCALING_REPORT.md](../results/SPRINT2_BULLETPROOF_SCALING_REPORT.md)）：`FastGroupedMoE v3` 融合路由/偏移 Triton 核（单层 `1.355 ms`，8×H100 真 2B `-13.2% ~ -14.5%`）、10 域全量 Nemotron RegMix（`+15.0%` 等损省 token）、严格等退火 4 档缩放律（`RMSE=0.01425`, Leave-2B-Out 盲测真 2B 仅差 `0.27%`）。
+- [x] M4d（Sprint #3 生产级系统与算法全链路闭环，2026-12-04，见 [results/SPRINT3_PRODUCTION_REPORT.md](../results/SPRINT3_PRODUCTION_REPORT.md)）：
+  - **`FastGroupedMoE v4.1` Hybrid 4/6 FP8**：单层 `mbs=4` `2.396 ms`（`-49.7%` vs TE FP8 Dense），28L `PP=4` 峰值 `29.52 GB < 32 GB`，250 步收敛门控 `+0.0082 nats` 零 NaN；确立 H100 用 `v3`（`-13.2%`）、5090 备 `v4.1` 一键切换。
+  - **DeepSeek-V3 `PURO_MOE_TOPK_SCALE=2.5` 零样本迁移真 2B**：`0.35B` 终局差缩 `-80.7%`；真 2B `k=3` `it750` 距锁定 v1 Dense 仅 `+0.0051 nats`，`it1000` 双杀 Dense，`it1500` (`3.15B` tok) `k=3 (41.11%)` 与 `k=2 (40.76%)` 均以少 40% tokens 反超 Sprint #2 `k=2 s=1.0 @ 5.24B (40.00%)`。
+  - **真 `Puro-Megatron` 行级无重复 `RegMix-Puro15`**：锁定 v1 `0.6B @ 10.49B` tok 拿下自然验证集 `10/10` 胜、`Avg-3 +1.14% (47.18%)`、`Avg-8 +0.44% (43.02%)`。
+  - **官方三阶段课程 + `--eval-soup-freeze-router`**：`0.6B` 全三阶段零路由抖动，冻结路由 6-Ckpt Soup 拿下全场最高 `Avg-3 40.55%`（严胜均匀 Soup 与单点）。
+- [ ] M5：RTX 5090 上的吞吐实测（10 分钟复跑 `bench_2b_pp_ep_sys.sbatch` 对比 `v3` vs `v4.1 FP8`）与最终 5090 换算
 - [ ] M6：final presentation 与 report
