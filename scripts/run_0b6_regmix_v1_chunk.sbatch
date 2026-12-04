@@ -60,9 +60,9 @@ export FAST_MOE=1
 export PURO_MOE_BIAS_FREEZE_FRAC=0.90
 export PURO_MOE_TOPK_SCALE="${PURO_MOE_TOPK_SCALE:-}"
 export PP_SIZE=1
-export EVAL_INTERVAL=500 EVAL_ITERS=16 SAVE_INTERVAL=1000 NO_SAVE=0
-export MASTER_PORT=$((25000 + (SLURM_JOB_ID % 4000) * 5))
-EXIT_MINS="${EXIT_MINS:-102}"
+export EVAL_INTERVAL=500 EVAL_ITERS=16 SAVE_INTERVAL=500 NO_SAVE=0
+export MASTER_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')
+EXIT_MINS="${EXIT_MINS:-98}"
 
 MOE_ARGS=(
   --num-experts 16

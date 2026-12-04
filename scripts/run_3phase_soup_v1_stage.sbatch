@@ -8,10 +8,10 @@
 #SBATCH --output=/home/pcx/projects/puro/logs/%x-%j.out
 #
 # Track 4: Official 3-Phase Curriculum + True Phase-3 6-Ckpt Soup on Locked Final v1!
-# Split into 3 preemption-immune <2h 4-GPU stages (each ~25-85 min < 2h):
-#   STAGE=1 : Phase 1 (power-0.5, 2,500 steps = 5.24B tok on train/phase1)
-#   STAGE=2 : Phase 2 (linear 0.00140 -> 1e-5 + Bias-Freeze@90%, 2,500 -> 5,000 steps on train/phase2, saves 4800 & 5000)
-#   STAGE=3 : Phase 3 (constant LR=5e-5, 4,800 -> 5,400 steps on train/phase2, saves 4900..5400 for 6-ckpt soup!)
+# Split into 3 preemption-immune <2h 4-GPU stages (each 44-92 min < 1:55:00 at 4.39 s/iter!):
+#   STAGE=1 : Phase 1 (power-0.5, 0 -> 1,250 steps = 2.62B tok on train/phase1, ~92 min)
+#   STAGE=2 : Phase 2 (linear 0.00141 -> 1e-5 + Bias-Freeze@90%, 1,250 -> 2,500 steps on train/phase2, saves 2300 & 2500, ~92 min)
+#   STAGE=3 : Phase 3 (constant LR=5e-5, 2,300 -> 2,900 steps on train/phase2, saves 2400..2900 for 6-ckpt soup, ~44 min!)
 set -euo pipefail
 source ~/venvs/puro/env.sh
 cd ~/projects/puro
@@ -49,39 +49,39 @@ else
   export FAST_MOE=0
 fi
 
-BASE_PORT=$((27000 + (SLURM_JOB_ID % 4000) * 5))
+BASE_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')
 P1_DIR="$HOME/projects/puro/runs/v5_3phase_${KIND}_p1"
 P2_DIR="$HOME/projects/puro/runs/v5_3phase_${KIND}_p2"
 P3_DIR="$HOME/projects/puro/runs/v5_3phase_${KIND}_p3"
 
 case "$STAGE" in
   1)
-    echo ">>> STAGE 1: Phase 1 (power-0.5, 0 -> 2,500 steps on train/phase1)"
+    echo ">>> STAGE 1: Phase 1 (power-0.5, 0 -> 1,250 steps = 2.62B tok on train/phase1)"
     TRAIN_DATA_PATH=/cfs/datasets/puro/train/phase1 \
     VALID_DATA_PATH=/cfs/datasets/puro/valid/phase1 \
-    TRAIN_SAMPLES=1280000 WARMUP_SAMPLES=51200 \
+    TRAIN_SAMPLES=640000 WARMUP_SAMPLES=51200 \
     LR=0.005 MIN_LR=0.0005 LR_DECAY_STYLE=power \
-    EVAL_INTERVAL=500 EVAL_ITERS=16 SAVE_INTERVAL=2500 NO_SAVE=0 \
+    EVAL_INTERVAL=250 EVAL_ITERS=16 SAVE_INTERVAL=1250 NO_SAVE=0 \
     PURO_MOE_BIAS_FREEZE_FRAC="" \
     MASTER_PORT=$((BASE_PORT + 0)) RUN_DIR="$P1_DIR" \
     bash scripts/run_proxy.sh --timing-log-level 0 --seed 42 "${MOE_ARGS[@]}"
     ;;
   2)
-    echo ">>> STAGE 2: Phase 2 (linear 0.00140 -> 1e-5 + Bias-Freeze@90%, 2,500 -> 5,000 steps on train/phase2)"
+    echo ">>> STAGE 2: Phase 2 (linear 0.00141 -> 1e-5 + Bias-Freeze@90%, 1,250 -> 2,500 steps on train/phase2)"
     rm -rf "$P2_DIR"
     mkdir -p "$P2_DIR/ckpt" "$P2_DIR/tb" "$P2_DIR/data_cache"
     TRAIN_DATA_PATH=/cfs/datasets/puro/train/phase2 \
     VALID_DATA_PATH=/cfs/datasets/puro/valid/phase2 \
-    TRAIN_SAMPLES=2560000 WARMUP_SAMPLES=0 \
-    LR=0.00140 MIN_LR=1e-5 LR_DECAY_STYLE=linear \
+    TRAIN_SAMPLES=1280000 WARMUP_SAMPLES=0 \
+    LR=0.00141 MIN_LR=1e-5 LR_DECAY_STYLE=linear \
     EVAL_INTERVAL=250 EVAL_ITERS=16 NO_SAVE=1 \
     PURO_MOE_BIAS_FREEZE_FRAC=0.90 \
     MASTER_PORT=$((BASE_PORT + 1)) RUN_DIR="$P2_DIR" \
     bash scripts/run_proxy.sh \
       --timing-log-level 0 --seed 42 \
-      --load "$P1_DIR/ckpt" --ckpt-step 2500 \
-      --save "$P2_DIR/ckpt" --save-interval 600 \
-      --lr-decay-samples 1280000 \
+      --load "$P1_DIR/ckpt" --ckpt-step 1250 \
+      --save "$P2_DIR/ckpt" --save-interval 2300 \
+      --lr-decay-samples 640000 \
       --override-opt-param-scheduler \
       --reset-opt-param-scheduler-progress \
       --reset-train-dataloader-progress \
@@ -89,19 +89,19 @@ case "$STAGE" in
       "${MOE_ARGS[@]}"
     ;;
   3)
-    echo ">>> STAGE 3: Phase 3 (constant LR=5e-5, 4,800 -> 5,400 steps on train/phase2, saving 4900..5400)"
+    echo ">>> STAGE 3: Phase 3 (constant LR=5e-5, 2,300 -> 2,900 steps on train/phase2, saving 2400..2900)"
     rm -rf "$P3_DIR"
     mkdir -p "$P3_DIR/ckpt" "$P3_DIR/tb" "$P3_DIR/data_cache"
     TRAIN_DATA_PATH=/cfs/datasets/puro/train/phase2 \
     VALID_DATA_PATH=/cfs/datasets/puro/valid/phase2 \
-    TRAIN_SAMPLES=2764800 WARMUP_SAMPLES=0 \
+    TRAIN_SAMPLES=1484800 WARMUP_SAMPLES=0 \
     LR=5e-5 MIN_LR=5e-5 LR_DECAY_STYLE=constant \
     EVAL_INTERVAL=100 EVAL_ITERS=16 NO_SAVE=1 \
     PURO_MOE_BIAS_FREEZE_FRAC=0.50 \
     MASTER_PORT=$((BASE_PORT + 2)) RUN_DIR="$P3_DIR" \
     bash scripts/run_proxy.sh \
       --timing-log-level 0 --seed 42 \
-      --load "$P2_DIR/ckpt" --ckpt-step 4800 \
+      --load "$P2_DIR/ckpt" --ckpt-step 2300 \
       --save "$P3_DIR/ckpt" --save-interval 100 \
       --override-opt-param-scheduler \
       --no-load-rng \

@@ -1,0 +1,22 @@
+{
+  "experiment": "0.35B MoE (16x288 k=2) vs Dense DeepSeek-V3 Routed Scaling Factor Ablation",
+  "dataset": "puro-historical-v1-20261202",
+  "dataset_sha256": "0a6d2f6e41e5252c43960b0cafe8e2343bfa52064bfefe8275f606418a3fc632",
+  "schedule": "300 steps (629M tok = 3.17 TPP), GBS=512, LR 0.006 -> 1e-5 linear, MUON_LR_MULT=3.0",
+  "jobs": {"s1p0": 41134, "s2p0": 41134, "s2p5": 41424, "dense": 41425},
+  "curves_val_loss": {
+    "dense":        {"50": 6.234240, "100": 4.783059, "150": 3.966895, "200": 3.594582, "250": 3.378823, "300": 3.309241, "300_full": 3.339302},
+    "moe_k2_s1p0":  {"50": 7.243008, "100": 5.137361, "150": 4.248328, "200": 3.748531, "250": 3.494495, "300": 3.413374, "300_full": 3.445088},
+    "moe_k2_s2p0":  {"50": 6.756021, "100": 4.967579, "150": 4.083064, "200": 3.646047, "250": 3.415817, "300": 3.341764, "300_full": 3.372962},
+    "moe_k2_s2p5":  {"50": 6.619565, "100": 4.927236, "150": 4.054117, "200": 3.630431, "250": 3.401967, "300": 3.329295, "300_full": 3.360382}
+  },
+  "summary": {
+    "iter50_dip_vs_dense_s1p0": 1.008768,
+    "iter50_dip_vs_dense_s2p5": 0.385325,
+    "iter50_dip_reduction_pct": 61.80,
+    "iter300_gap_vs_dense_s1p0": 0.104133,
+    "iter300_gap_vs_dense_s2p5": 0.020054,
+    "iter300_gap_reduction_pct": 80.74,
+    "iter300_full_free_gain_nats": -0.084706
+  }
+}

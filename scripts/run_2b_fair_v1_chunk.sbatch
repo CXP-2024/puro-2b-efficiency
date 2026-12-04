@@ -51,7 +51,7 @@ export PURO_EXPERT_LR_MULT=1.0
 export PRECISION=fp8
 export PP_SIZE=1
 export EVAL_INTERVAL=250 EVAL_ITERS=16 SAVE_INTERVAL=500 NO_SAVE=0
-export MASTER_PORT=$((26000 + (SLURM_JOB_ID % 4000) * 5))
+export MASTER_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')
 EXIT_MINS="${EXIT_MINS:-100}"
 
 EXTRA_ARGS=(
