@@ -2,6 +2,29 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-05
+
+**23:59 Sprint #4 真 2B `10.49B` 四合一终极淘汰赛、官方完整 15-Benchmark 评测、全量 `1.4T` 生产数据审计与 RTX 5090 系统气囊全部圆满收官！（完整终版报告见 [`results/SPRINT4_GRAND_KNOCKOUT_REPORT.md`](../results/SPRINT4_GRAND_KNOCKOUT_REPORT.md)）**
+
+全部实验 100% 锁定官方终版数据集 `puro-historical-v1-20261202`（`1.4006T`, `sha256: 0a6d2f6e...`），所有剩余 H100 侧前置缺口已悉数关闭，集群队列已清零：
+
+1. **真 Puro-2B `10.49B`（`5,000` 步全退火 `LR → 1e-5`）4-in-1 终极淘汰赛（作业 `42999..43023`, `43395..43397`, `44601..44605`, `44648..44650`，图 [`results/sprint4_2b_10b_grand_knockout.png`](../results/sprint4_2b_10b_grand_knockout.png)）**：
+   - 修复同步 CFS mmap 预取瓶颈（`--num-workers 2` 砍掉 `+1.15 s/it` 抖动），使 `4×H100` `k=2 4-in-1` 跑出 **`9.07 s/it (-16.0%)`**、`k=3 4-in-1` 跑出 **`9.65 s/it (-10.6%)`** vs 官方 Dense `10.80 s/it`。
+   - 🏆 **`2B MoE k=3 4-in-1` 全面击败官方 `2B Dense`**：自然验证集 **`19/19` 连续完胜**（`iter 500 → 5,000`，`in-run full val 2.1366 vs 2.1433`、`Val P1 2.0833 vs 2.0901`、`Val P2 2.1485 vs 2.1556`）；官方完整 15-Benchmark（`64,464` 题）拿下 **`Avg15 = 35.10%` vs `34.54%`（`+0.56 pp`, `10/15` 任务胜）**，其中 `RK-11 = 43.34% (+0.20 pp)`、**`MC-4 = 12.42%` vs `10.87%`（`+1.55 pp / +14.3% rel`，`HumanEval 17.07%` vs `11.59%` [`+5.49 pp`!]、`MBPP-San 25.29%` [`+1.56 pp`]、`MATH-500 3.60%` [`+20%`]）**！按真 2B 实证斜率零外推折算，**仅在 `7.44 TPP` 严重欠训练下已实省 `-22.2%` H100 GPU-h、预估 RTX 5090 省 `-35.6%` GPU-h（保守 `-32.1%`）**！
+   - 坦诚记录 `k=2 4-in-1`（`34.06%`, `-0.48 pp`, 但 `MC-4 11.14% > Dense`、`HumanEval +4.88 pp`）与 `Iso-35% k=2`（`8.07B`, `0.653×` H100, `33.18%`, `-1.35 pp`）在 `7.44 TPP` 下的欠训练边界，以及 `4.19B` 无 RegMix 组中 `v5 k=3 (30.86%)` 已微幅反超 `Dense (30.82%)`，由此确立清晰的 **RTX 5090 Day-1 `k=3` vs `k=2` 决策树**。
+2. **官方完整 15-Benchmark 评测链路 + 零填充 KV-Cache 关键排障（[`scripts/eval_puro15_gen.py`](../scripts/eval_puro15_gen.py), [`scripts/run_eval_puro15.sbatch`](../scripts/run_eval_puro15.sbatch)，图 [`results/sprint4_puro15_benchmark_profile.png`](../results/sprint4_puro15_benchmark_profile.png)）**：
+   - 下载全部 9 项缺失基准并落地 `11 R&K + 4 Math/Code + LAMBADA + C-Eval = 64,464` 题统一评测（14 份完整 JSON 归档于 [`results/eval_s4_puro15/`](../results/eval_s4_puro15/)）。
+   - 抓出并彻底根治 `Puro-Megatron` `StaticInferenceContext` 在 decode 模式硬编码 `AttnMaskType.no_mask` 导致的左填充注意力泄露（重写为零填充 `min_P` prefill + teacher-forced prompt 续写 + 强制 `B=4 == B=1` 自检 `4/4 PASS`，救回 `+10.37 pp` HumanEval 精度）。
+   - `0.6B @ 10.49B` 严格等算力官方 Puro-15 头对头（`43040`+`43218`）：**`RegMix-Puro15` 拿下 `Avg15 31.20% vs 30.61% (+0.59 pp)`，Math+Code `4/4` 全胜（`6.93% vs 5.68%, +22% rel`）**，以 `3.3×` 更小模型反超 `2.0B Dense @ 4.19B (30.82%)`！
+3. **全量 `438.95B` Phase-1 生产索引（`42994`）+ `960B` Phase-2 10 等分课程审计（`43032`）（0 GPU FairShare，图 [`results/sprint4_full439b_and_960b_curriculum.png`](../results/sprint4_full439b_and_960b_curriculum.png)）**：
+   - 全量扫完 `26,164` 个 Phase-1 分片生成 `408` 块生产索引（`438.09B` tokens, `855.6 MB`），五大域实测全量 epoch：`EN 0.84×, ZH 0.87×, Code 2.44×, Math 1.19×, ArXiv 0.31×`（全部安全 `< 4.0×`）。
+   - `960B` Phase-2 10 等分审计证实严格单调课程（`Math 19.94% → 27.86%`, `Code 8.79% → 9.70%`, `ArXiv 1.54% → 0.16%`），确立生产铁律：**Phase 1 上 `RegMix-Puro15`，Phase 2 严格保留官方单调顺序**。
+4. **RTX 5090 系统安全气囊（作业 `43494`, `44607`, `43073`，图 [`results/sprint4_pp4_5090_systems_cushion.png`](../results/sprint4_pp4_5090_systems_cushion.png)）**：
+   - 提前截获致命 32 GB OOM：官方 `'Et*9|t*9|t*9|tL'` (`mbs=2, DP=1`) 下 `v3 k=2 (33.24 GB)` 与 `v3 k=3 (36.78 GB)` 在 Stage 0 均超 32 GB；重平衡为 **`'Et*8|t*8|t*8|t*4L'`** 使 `v3 k=2` 降至 **`30.15 GB`** 且步时 **`1916.9 ms`（`-5.92%` vs 官方 Dense `'9991'`，`-7.19%` vs 自身 `'9991'`）**，**`'Et*7|t*8|t*8|t*5L'`** 使 `v3 k=3` 降至 **`29.82 GB < 32 GB`**、`v4.1 FP8 k=2` 降至 **`27.90 GB`**！
+   - `PP=4` Selective Recompute `mbs=4`（`44607`）达到 `-13.95%`（`v4.1 FP8` 反超 `v3 BF16`），但 R0 占 `38.8–43.9 GB`，锁死 `mbs=2` + `'8884'/'7885'` 为 32 GB 5090 生产布局；单层 CUDA-Graph（`43073`）在 `mbs=2` 下再提供 **`-3.4% ~ -5.4%`** 零同步加速气囊。
+
+**唯一待 5090 开放动作（M5）**：执行 10 分钟 `sbatch scripts/bench_5090_preflight.sbatch`，按 `k=3` vs `k=2` 实测步时决策树直接启动 `1.4T` 正式生产训练。
+
 ## 2026-12-04
 
 **15:45 Sprint #3 24 小时生产级系统与算法全链路闭环收官！（完整终版报告见 [`results/SPRINT3_PRODUCTION_REPORT.md`](../results/SPRINT3_PRODUCTION_REPORT.md)）**

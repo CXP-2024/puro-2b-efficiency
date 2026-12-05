@@ -1,0 +1,114 @@
+{
+  "total_shards": 57218,
+  "sampled_shards": 5722,
+  "elapsed_s": 47.0,
+  "overall_frac": {
+    "en_web_synth": 0.52387,
+    "zh_web_edu": 0.14817,
+    "code": 0.08614,
+    "math": 0.23946,
+    "academic_arxiv": 0.00237
+  },
+  "deciles": [
+    {
+      "decile": 1,
+      "frac": {
+        "en_web_synth": 0.53965,
+        "zh_web_edu": 0.15767,
+        "code": 0.08794,
+        "math": 0.19939,
+        "academic_arxiv": 0.01536
+      }
+    },
+    {
+      "decile": 2,
+      "frac": {
+        "en_web_synth": 0.53114,
+        "zh_web_edu": 0.15039,
+        "code": 0.08612,
+        "math": 0.23167,
+        "academic_arxiv": 0.00068
+      }
+    },
+    {
+      "decile": 3,
+      "frac": {
+        "en_web_synth": 0.5328,
+        "zh_web_edu": 0.14957,
+        "code": 0.08422,
+        "math": 0.23272,
+        "academic_arxiv": 0.00068
+      }
+    },
+    {
+      "decile": 4,
+      "frac": {
+        "en_web_synth": 0.53187,
+        "zh_web_edu": 0.14953,
+        "code": 0.08472,
+        "math": 0.23317,
+        "academic_arxiv": 0.00071
+      }
+    },
+    {
+      "decile": 5,
+      "frac": {
+        "en_web_synth": 0.52993,
+        "zh_web_edu": 0.14851,
+        "code": 0.08528,
+        "math": 0.23555,
+        "academic_arxiv": 0.00073
+      }
+    },
+    {
+      "decile": 6,
+      "frac": {
+        "en_web_synth": 0.5283,
+        "zh_web_edu": 0.14854,
+        "code": 0.08359,
+        "math": 0.23878,
+        "academic_arxiv": 0.0008
+      }
+    },
+    {
+      "decile": 7,
+      "frac": {
+        "en_web_synth": 0.52535,
+        "zh_web_edu": 0.1468,
+        "code": 0.08474,
+        "math": 0.24219,
+        "academic_arxiv": 0.00091
+      }
+    },
+    {
+      "decile": 8,
+      "frac": {
+        "en_web_synth": 0.52264,
+        "zh_web_edu": 0.14605,
+        "code": 0.0826,
+        "math": 0.2477,
+        "academic_arxiv": 0.00099
+      }
+    },
+    {
+      "decile": 9,
+      "frac": {
+        "en_web_synth": 0.51517,
+        "zh_web_edu": 0.14368,
+        "code": 0.0851,
+        "math": 0.25486,
+        "academic_arxiv": 0.00119
+      }
+    },
+    {
+      "decile": 10,
+      "frac": {
+        "en_web_synth": 0.4818,
+        "zh_web_edu": 0.14094,
+        "code": 0.09704,
+        "math": 0.27861,
+        "academic_arxiv": 0.00161
+      }
+    }
+  ]
+}

@@ -817,6 +817,174 @@ def eval_ceval(
     return res
 
 
+def eval_boolq(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "boolq.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    choice_ids = [
+        tok.encode(" no", add_special_tokens=False).ids[0],
+        tok.encode(" yes", add_special_tokens=False).ids[0],
+    ]
+    prompts, golds = [], []
+    for r in rows:
+        q = r["question"].strip()
+        if not q.endswith("?"):
+            q = q + "?"
+        p_txt = f"{r['passage'].strip()}\nQuestion: {q}\nAnswer:"
+        prompts.append(tok.encode(p_txt, add_special_tokens=False).ids)
+        golds.append(1 if r["answer"] else 0)
+    scores = score_single_token_choices_packed(model, prompts, choice_ids, seq_len, eos_id, pack_rows=pack_rows)
+    preds = np.argmax(scores, axis=1)
+    correct = int(np.sum(preds == np.array(golds)))
+    n = len(golds)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(correct / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[BoolQ] n={n}  acc={res['acc']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_commonsense_qa(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "commonsense_qa.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    letters = ("A", "B", "C", "D", "E")
+    choice_ids = [tok.encode(f" {ch}", add_special_tokens=False).ids[0] for ch in letters]
+    prompts, golds = [], []
+    for r in rows:
+        lbls = r["choices"]["label"]
+        txts = r["choices"]["text"]
+        opts = "\n".join(f"{l}. {t}" for l, t in zip(lbls, txts))
+        p_txt = f"Question: {r['question'].strip()}\n{opts}\nAnswer:"
+        prompts.append(tok.encode(p_txt, add_special_tokens=False).ids)
+        golds.append(letters.index(r["answerKey"].strip().upper()))
+    scores = score_single_token_choices_packed(model, prompts, choice_ids, seq_len, eos_id, pack_rows=pack_rows)
+    preds = np.argmax(scores, axis=1)
+    correct = int(np.sum(preds == np.array(golds)))
+    n = len(golds)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(correct / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[CommonsenseQA] n={n}  acc={res['acc']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_social_iqa(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "social_iqa.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    items, meta = [], []
+    for r in rows:
+        ctx = f"{r['context'].strip()}\nQuestion: {r['question'].strip()}\nAnswer:"
+        s0 = len(items)
+        clens = []
+        for c_text in r["choices"]:
+            items.append(encode_pair(tok, ctx, f" {c_text}", seq_len))
+            clens.append(max(1, len(c_text)))
+        meta.append((s0, int(r["label"]), clens))
+    lps, _ = score_sequences_packed(model, items, seq_len, eos_id, pack_rows=pack_rows)
+    c_raw = c_norm = 0
+    for s0, gold, clens in meta:
+        sc = lps[s0 : s0 + len(clens)]
+        sc_n = [sc[i] / clens[i] for i in range(len(clens))]
+        c_raw += int(int(np.argmax(sc)) == gold)
+        c_norm += int(int(np.argmax(sc_n)) == gold)
+    n = len(meta)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(c_raw / n, 6), "acc_norm": round(c_norm / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[SocialIQA] n={n}  acc={res['acc']*100:.2f}%  acc_norm={res['acc_norm']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_mmlu_pro(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, float]:
+    t0 = time.time()
+    path = os.path.join(extra_root, "mmlu_pro.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    letters = ("A", "B", "C", "D", "E", "F", "G", "H", "I", "J")
+    choice_ids = [tok.encode(f" {ch}", add_special_tokens=False).ids[0] for ch in letters]
+    prompts, golds, n_opts = [], [], []
+    for r in rows:
+        opts = r["options"][:10]
+        opt_lines = "\n".join(f"{letters[i]}. {o}" for i, o in enumerate(opts))
+        p_txt = f"Question: {r['question'].strip()}\n{opt_lines}\nAnswer:"
+        prompts.append(tok.encode(p_txt, add_special_tokens=False).ids)
+        golds.append(int(r["answer_index"]))
+        n_opts.append(len(opts))
+    scores = score_single_token_choices_packed(model, prompts, choice_ids, seq_len, eos_id, pack_rows=pack_rows)
+    correct = 0
+    for i, (g, k) in enumerate(zip(golds, n_opts)):
+        pred = int(np.argmax(scores[i, :k]))
+        correct += int(pred == g)
+    n = len(golds)
+    dt = time.time() - t0
+    res = {"n": n, "acc": round(correct / n, 6), "elapsed_s": round(dt, 2)}
+    print_rank_0(f"[MMLU-Pro 0-shot] n={n}  acc={res['acc']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
+def eval_bbh(
+    model: torch.nn.Module, tok: Tokenizer, extra_root: str, seq_len: int, eos_id: int, pack_rows: int
+) -> Dict[str, object]:
+    """Evaluate all 23 closed-set BBH subtasks via exact packed log-likelihood (macro-averaged)."""
+    t0 = time.time()
+    path = os.path.join(extra_root, "bbh.jsonl")
+    rows = [json.loads(line) for line in open(path, encoding="utf-8")]
+    by_sub: Dict[str, List[dict]] = {}
+    for r in rows:
+        by_sub.setdefault(r["subtask"], []).append(r)
+
+    items, meta = [], []  # meta: (subtask, s0, gold_idx, n_cand)
+    sub_cands: Dict[str, List[str]] = {}
+    for sub, srows in sorted(by_sub.items()):
+        # Skip the 4 open-ended generation subtasks (dyck, multistep_arithmetic, object_counting, word_sorting)
+        uniq = sorted({r["target"].strip() for r in srows})
+        if len(uniq) > 18 or sub in {"dyck_languages", "multistep_arithmetic_two", "object_counting", "word_sorting"}:
+            continue
+        # Clean stray non-option targets if a subtask is primarily (A)..(F)
+        mc_opts = [u for u in uniq if re.fullmatch(r"\([A-R]\)", u)]
+        if len(mc_opts) >= 2:
+            cands = mc_opts
+        else:
+            cands = uniq
+        sub_cands[sub] = cands
+        for r in srows:
+            tgt = r["target"].strip()
+            if tgt not in cands:
+                continue
+            ctx = f"{r['input'].strip()}\nAnswer:"
+            s0 = len(items)
+            for c in cands:
+                items.append(encode_pair(tok, ctx, f" {c}", seq_len))
+            meta.append((sub, s0, cands.index(tgt), len(cands)))
+
+    lps, _ = score_sequences_packed(model, items, seq_len, eos_id, pack_rows=pack_rows)
+    sub_corr: Dict[str, int] = {}
+    sub_tot: Dict[str, int] = {}
+    for sub, s0, gold, nc in meta:
+        pred = int(np.argmax(lps[s0 : s0 + nc]))
+        sub_corr[sub] = sub_corr.get(sub, 0) + int(pred == gold)
+        sub_tot[sub] = sub_tot.get(sub, 0) + 1
+    sub_accs = {s: round(sub_corr[s] / max(1, sub_tot[s]), 6) for s in sorted(sub_tot)}
+    macro_acc = sum(sub_accs.values()) / max(1, len(sub_accs))
+    n = sum(sub_tot.values())
+    dt = time.time() - t0
+    res = {
+        "n": n,
+        "num_subtasks": len(sub_accs),
+        "acc": round(macro_acc, 6),
+        "elapsed_s": round(dt, 2),
+        "subtasks": sub_accs,
+    }
+    print_rank_0(f"[BBH ({len(sub_accs)} closed-set subtasks)] n={n}  macro_acc={res['acc']*100:.2f}%  ({dt:.1f}s)")
+    return res
+
+
 def main():
     initialize_megatron(
         extra_args_provider=add_eval_args,
@@ -918,8 +1086,28 @@ def main():
         out["tasks"]["ceval"] = eval_ceval(
             model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
         )
+    if "boolq" in tasks:
+        out["tasks"]["boolq"] = eval_boolq(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "commonsense_qa" in tasks:
+        out["tasks"]["commonsense_qa"] = eval_commonsense_qa(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "social_iqa" in tasks:
+        out["tasks"]["social_iqa"] = eval_social_iqa(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "mmlu_pro" in tasks:
+        out["tasks"]["mmlu_pro"] = eval_mmlu_pro(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
+    if "bbh" in tasks:
+        out["tasks"]["bbh"] = eval_bbh(
+            model, tok, args.eval_extra_root, seq_len, eos_id, args.eval_pack_rows
+        )
 
-    # Headline 3-benchmark average (course benchmarks) & all-task average (up to 8 Puro-2B benchmarks!)
+    # Headline 3-benchmark average (course benchmarks), Mini-Puro 8-bench, and Official Puro-11 Reasoning/Knowledge!
     tdict = out["tasks"]
     h3 = []
     for k, m in [("arc_easy", "acc_norm"), ("hellaswag", "acc_norm"), ("lambada_openai", "acc")]:
@@ -944,7 +1132,27 @@ def main():
             hall.append(tdict[k][m])
     if hall:
         out["avg_all"] = round(sum(hall) / len(hall), 6)
-        print_rank_0(f"[AVG {len(hall)}-BENCH] {out['avg_all']*100:.2f}%")
+        print_rank_0(f"[AVG {len(hall)}-BENCH (Mini-Puro)] {out['avg_all']*100:.2f}%")
+
+    hp11 = []
+    for k, m in [
+        ("mmlu", "acc"),
+        ("mmlu_pro", "acc"),
+        ("arc_challenge", "acc_norm"),
+        ("arc_easy", "acc_norm"),
+        ("boolq", "acc"),
+        ("commonsense_qa", "acc"),
+        ("hellaswag", "acc_norm"),
+        ("piqa", "acc_norm"),
+        ("social_iqa", "acc_norm"),
+        ("winogrande", "acc"),
+        ("bbh", "acc"),
+    ]:
+        if k in tdict:
+            hp11.append(tdict[k][m])
+    if len(hp11) >= 8:
+        out["avg_puro11_rk"] = round(sum(hp11) / len(hp11), 6)
+        print_rank_0(f"[AVG PURO-{len(hp11)} REASONING & KNOWLEDGE] {out['avg_puro11_rk']*100:.2f}%")
 
     if args.eval_valid_npy:
         out["valid_loss"] = eval_valid_per_domain(

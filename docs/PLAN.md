@@ -1,6 +1,6 @@
 # 计划
 
-最后更新：2026-12-04（Sprint #1–#3 全部算法与 H100 生产系统主线闭环：零混杂 4 档缩放律、`FastGroupedMoE v3/v4.1` FP8 引擎、DeepSeek-V3 `scale=2.5` 真 2B 零样本迁移、锁定 v1 行级无重复 `RegMix-Puro15` 与三阶段 + 冻结路由 6-Ckpt Soup 均已收官，仅剩 5090 开放后 10 分钟 M5 硬件复测与最终交付 M6）
+最后更新：2026-12-05（Sprint #1–#4 全部 H100 算法、完整 Official Puro-15 评测、真 2B 10.49B 四合一终极淘汰赛、全量 1.4T 生产数据审计与 RTX 5090 <32 GB PP=4/CUDA-Graph 安全气囊已 100% 闭环，仅剩 5090 开放后 10 分钟 `bench_5090_preflight.sbatch` 复测与最终交付 M6）
 
 ## 1. 问题
 
@@ -115,5 +115,10 @@ MoE 的收益依赖“容量受限”这个前提，所以代理实验必须在�
   - **DeepSeek-V3 `PURO_MOE_TOPK_SCALE=2.5` 零样本迁移真 2B**：`0.35B` 终局差缩 `-80.7%`；真 2B `k=3` `it750` 距锁定 v1 Dense 仅 `+0.0051 nats`，`it1000` 双杀 Dense，`it1500` (`3.15B` tok) `k=3 (41.11%)` 与 `k=2 (40.76%)` 均以少 40% tokens 反超 Sprint #2 `k=2 s=1.0 @ 5.24B (40.00%)`。
   - **真 `Puro-Megatron` 行级无重复 `RegMix-Puro15`**：锁定 v1 `0.6B @ 10.49B` tok 拿下自然验证集 `10/10` 胜、`Avg-3 +1.14% (47.18%)`、`Avg-8 +0.44% (43.02%)`。
   - **官方三阶段课程 + `--eval-soup-freeze-router`**：`0.6B` 全三阶段零路由抖动，冻结路由 6-Ckpt Soup 拿下全场最高 `Avg-3 40.55%`（严胜均匀 Soup 与单点）。
-- [ ] M5：RTX 5090 上的吞吐实测（10 分钟复跑 `bench_2b_pp_ep_sys.sbatch` 对比 `v3` vs `v4.1 FP8`）与最终 5090 换算
+- [x] M4e（Sprint #4 真 2B `10.49B` 四合一终极淘汰赛 + Official Puro-15 + 全量 `1.4T` 数据审计 + 5090 `<32 GB` 气囊，2026-12-05，见 [results/SPRINT4_GRAND_KNOCKOUT_REPORT.md](../results/SPRINT4_GRAND_KNOCKOUT_REPORT.md)）：
+  - **True-2B `10.49B` (`5,000` 步 `LR → 1e-5`) 4-in-1 淘汰赛**：**`k=3 4-in-1`** 对官方 `2B Dense` 豪取 `19/19` 自然验证点连胜（`2.1366` vs `2.1433`），**官方完整 15-Benchmark 反超 `+0.56 pp`（`35.10%` vs `34.54%`，`MC-4 +1.55 pp`，`HumanEval +5.49 pp`）**，且 4×H100 快 `-10.6%`（仅 `7.44 TPP` 即实省 `-22.2%` H100 GPU-h / 预估 `-35.6%` 5090 GPU-h）；同步标定 `k=2 4-in-1`（`-16.0%` 步时、`MC-4 > Dense`、`Avg15 34.06%`）与 `Iso-35%`（`33.18%`），锁死 Day-1 决策树。
+  - **Official Puro-15 零填充 KV-Cache 评测链路**：覆盖全 15 项 + LAMBADA + C-Eval（`64,464` 题），修复 `StaticInferenceContext` 左填充泄露并过 `4/4 PASS` 自检；`0.6B @ 10.49B` 等算力证明 `RegMix-Puro15` 赢 `+0.59 pp`（Math+Code `4/4` 全胜）并反超 `2B Dense @ 4.19B`。
+  - **全量 `438.95B` Phase-1 生产索引（`42994`）+ `960B` Phase-2 审计（`43032`）**：全量 epoch `≤ 2.44× < 4.0×`，证实 Phase 2 严格单调课程（`Math 19.9% → 27.9%`），确立“Phase 1 用 RegMix、Phase 2 保持原序”铁律。
+  - **RTX 5090 `<32 GB` 气囊（`43494`, `44607`, `43073`）**：截获官方 `'9991'` 布局 Stage-0 OOM（`33.2–36.8 GB`），重平衡为 `'Et*8|t*8|t*8|t*4L'`（`k=2`: `30.15 GB`, `-5.92%` vs 官方 Dense）与 `'Et*7|t*8|t*8|t*5L'`（`k=3`: `29.82 GB`），叠加单层零同步 CUDA-Graph `-3.4% ~ -5.4%` 气囊。
+- [ ] M5：RTX 5090 开放后 10 分钟执行 `sbatch scripts/bench_5090_preflight.sbatch`，按 `k=3` vs `k=2` 决策树锁定最终 5090 换算并启动 `1.4T` 正式训练
 - [ ] M6：final presentation 与 report

@@ -1,0 +1,48 @@
+{
+  "dataset_dir": "/cfs/datasets/puro/train/phase1",
+  "format": "int32_shard_row_pairs_block_local",
+  "block_shards": 64,
+  "num_blocks": 408,
+  "rows_per_block": 262144,
+  "num_shards_indexed": 26164,
+  "total_rows_indexed": 107164435,
+  "total_tokens_indexed_B": 438.946,
+  "domain_names": [
+    "en_web_synth",
+    "zh_web_edu",
+    "code",
+    "math",
+    "academic_arxiv"
+  ],
+  "observed_counts": {
+    "en_web_synth": 61057455,
+    "zh_web_edu": 19246886,
+    "code": 10675782,
+    "math": 9368526,
+    "academic_arxiv": 6815786
+  },
+  "observed_frac": {
+    "en_web_synth": 0.56975,
+    "zh_web_edu": 0.1796,
+    "code": 0.09962,
+    "math": 0.08742,
+    "academic_arxiv": 0.0636
+  },
+  "regmix_puro15_target": {
+    "en_web_synth": 0.47695,
+    "zh_web_edu": 0.15558,
+    "code": 0.24308,
+    "math": 0.10439,
+    "academic_arxiv": 0.02
+  },
+  "mean_domain_epochs": {
+    "en_web_synth": 0.837,
+    "zh_web_edu": 0.866,
+    "code": 2.44,
+    "math": 1.193,
+    "academic_arxiv": 0.314
+  },
+  "order_samples": 106954752,
+  "order_tokens_B": 438.087,
+  "order_file": "results/v1_regmix_full439b/v1_phase1_regmix_puro15_order.npy"
+}
