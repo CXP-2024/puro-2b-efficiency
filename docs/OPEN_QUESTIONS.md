@@ -20,6 +20,7 @@
 
 ## 评判标准
 
-7. “算力”按什么计：5090 GPU 小时，还是 FLOPs？
-8. 最终是否要求全量训练验证，还是代理实验加外推即可？
-9. 改架构（如 MoE）后总参数量变大，是否仍算“匹配 Puro-2B”？
+7. “算力”按什么计：5090 GPU 小时，还是 FLOPs？（题面表述为 `30% less compute` 且强调 `efficiently on RTX 5090 GPUs`，具体官方计费/计时细则仍可向助教二次确认）
+8. 最终是否要求全量训练验证，还是代理实验加外推即可？（题面注明提供 RTX 5090 集群用于 Topic 1，实际全量运行配额待 5090 开放时确认）
+9. ~~改架构（如 MoE）后总参数量变大，是否仍算“匹配 Puro-2B”？~~
+   **已解决（2026-12-06，核对原始题面）：** 原始题面明确将 **MoE** 列为 Architecture 方向首位推荐（`Architecture: MoE, Attention Residuals, Engram, etc.`），未设总参数量上限，唯一硬约束是在 RTX 5090 上高效实现（`You must implement your proposed architecture efficiently on RTX 5090 GPUs`）；Data 方向同样首位点名 **RegMix**。完整要求与评分细则已归档于 [`docs/REQUIREMENTS_AND_RUBRIC.md`](REQUIREMENTS_AND_RUBRIC.md)。

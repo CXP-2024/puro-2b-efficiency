@@ -13,6 +13,7 @@
 
 ## 文档
 
+- [docs/REQUIREMENTS_AND_RUBRIC.md](docs/REQUIREMENTS_AND_RUBRIC.md) — Topic 1 原始任务要求、时间线与评分标准（含避坑红线）
 - [docs/PLAN.md](docs/PLAN.md) — 方向、实验协议、第一个实验
 - [docs/PROGRESS.md](docs/PROGRESS.md) — 进度日志（按日期倒序）
 - [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md) — 需要向助教 / Puro 作者确认的问题
