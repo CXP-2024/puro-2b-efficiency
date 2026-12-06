@@ -1,0 +1,168 @@
+{
+  "01_pp4_dense_official_9991": {
+    "iter_ms": 2035.3,
+    "vs_official_dense_pct": 0.0,
+    "peak_gb": 30.49,
+    "per_rank_gb": {
+      "0": 30.49,
+      "1": 20.76,
+      "2": 16.23,
+      "3": 9.63
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "02_pp4_s4_v3_k2_8884": {
+    "iter_ms": 1910.7,
+    "vs_official_dense_pct": -6.12,
+    "peak_gb": 30.15,
+    "per_rank_gb": {
+      "0": 30.15,
+      "1": 21.16,
+      "2": 17.33,
+      "3": 14.98
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "03_pp4_s4_v3_k3_7885": {
+    "iter_ms": 2142.2,
+    "vs_official_dense_pct": 5.25,
+    "peak_gb": 29.82,
+    "per_rank_gb": {
+      "0": 29.82,
+      "1": 23.5,
+      "2": 18.89,
+      "3": 17.12
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "04_pp4_s5_v3_k2_5in1_8884": {
+    "iter_ms": 1876.7,
+    "vs_official_dense_pct": -7.79,
+    "peak_gb": 29.15,
+    "per_rank_gb": {
+      "0": 29.15,
+      "1": 20.34,
+      "2": 16.7,
+      "3": 14.76
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "05_pp4_s5_v4_k2_5in1_8884": {
+    "iter_ms": 2033.4,
+    "vs_official_dense_pct": -0.09,
+    "peak_gb": 30.05,
+    "per_rank_gb": {
+      "0": 30.05,
+      "1": 21.37,
+      "2": 17.88,
+      "3": 15.25
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "06_pp4_s5_v3_k3_5in1_7885": {
+    "iter_ms": 2128.7,
+    "vs_official_dense_pct": 4.59,
+    "peak_gb": 28.95,
+    "per_rank_gb": {
+      "0": 28.95,
+      "1": 22.69,
+      "2": 18.27,
+      "3": 16.85
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "07_pp4_s5_v4_k3_5in1_7885": {
+    "iter_ms": 2279.1,
+    "vs_official_dense_pct": 11.98,
+    "peak_gb": 29.57,
+    "per_rank_gb": {
+      "0": 29.57,
+      "1": 23.57,
+      "2": 19.39,
+      "3": 17.39
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "08_pp4_s5_v3_fg32_5in1_8884": {
+    "iter_ms": 1947.2,
+    "vs_official_dense_pct": -4.33,
+    "peak_gb": 33.82,
+    "per_rank_gb": {
+      "0": 33.82,
+      "1": 24.49,
+      "2": 20.34,
+      "3": 16.33
+    },
+    "rtx5090_32gb_safe": false
+  },
+  "09_pp2_dense_14_14": {
+    "iter_ms": 1968.2,
+    "vs_official_dense_pct": -3.3,
+    "peak_gb": 25.83,
+    "per_rank_gb": {
+      "0": 25.83,
+      "1": 21.56
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "10_pp2_s5_v3_k2_5in1_14_14": {
+    "iter_ms": 1940.4,
+    "vs_official_dense_pct": -4.66,
+    "peak_gb": 27.94,
+    "per_rank_gb": {
+      "0": 27.94,
+      "1": 24.49
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "11_pp2_s5_v4_k2_5in1_14_14": {
+    "iter_ms": 2097.3,
+    "vs_official_dense_pct": 3.05,
+    "peak_gb": 29.76,
+    "per_rank_gb": {
+      "0": 29.76,
+      "1": 26.2
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "12_pp2_s5_v3_k3_5in1_14_14": {
+    "iter_ms": 2023.8,
+    "vs_official_dense_pct": -0.57,
+    "peak_gb": 30.7,
+    "per_rank_gb": {
+      "0": 30.7,
+      "1": 25.86
+    },
+    "rtx5090_32gb_safe": true
+  },
+  "13_pp2_s5_v4_k3_5in1_14_14": {
+    "iter_ms": 2207.6,
+    "vs_official_dense_pct": 8.47,
+    "peak_gb": 32.31,
+    "per_rank_gb": {
+      "0": 32.31,
+      "1": 27.4
+    },
+    "rtx5090_32gb_safe": false
+  },
+  "14_pp2_s5_v3_fg32_5in1_14_14": {
+    "iter_ms": 2051.7,
+    "vs_official_dense_pct": 0.81,
+    "peak_gb": 33.02,
+    "per_rank_gb": {
+      "0": 33.02,
+      "1": 28.66
+    },
+    "rtx5090_32gb_safe": false
+  },
+  "15_pp2_s5_v3_k2_5in1_mbs4": {
+    "iter_ms": 1544.3,
+    "vs_official_dense_pct": -24.12,
+    "peak_gb": 40.76,
+    "per_rank_gb": {
+      "0": 40.76,
+      "1": 33.3
+    },
+    "rtx5090_32gb_safe": false
+  }
+}

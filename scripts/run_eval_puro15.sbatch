@@ -75,8 +75,18 @@ for item in "${LIST[@]}"; do
       2b_dense) export PURO_FAST_MOE=0 ;;
       2b_moe_k2) export PURO_FAST_MOE=1; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 "${ALF_COMMON[@]}") ;;
       2b_moe_k3) export PURO_FAST_MOE=1; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
+      2b_k3_6in1) export PURO_FAST_MOE=1; QUERY_GROUPS=4; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 3 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
+      2b_k2_6in1) export PURO_FAST_MOE=1; QUERY_GROUPS=4; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
+      2b_fg32_6in1) export PURO_FAST_MOE=1; QUERY_GROUPS=4; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 512 --moe-router-topk 3 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
       0b6_dense) export PURO_FAST_MOE=0; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0 ;;
       0b6_moe_k2) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 "${ALF_COMMON[@]}") ;;
+      0b6_32k3) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 256 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
+      0b6_nmlp) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
+      0b6_6in1) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 256 --moe-router-topk 3 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
+      e1a_k2) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 192 --moe-router-topk 2 "${ALF_COMMON[@]}") ;;
+      0b17_32k3) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 128 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
+      0b17_swagqa) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 192 --moe-router-topk 2 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
+      0b17_6in1) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 128 --moe-router-topk 3 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
       *) echo "Unsupported gen EXP=$exp"; exit 2 ;;
     esac
     UNTIE_FLAG=()

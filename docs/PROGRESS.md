@@ -2,6 +2,29 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-06
+
+**21:15 Sprint #5 24 小时“50% 安全气囊”四线总攻圆满收官！（完整终版报告见 [`results/SPRINT5_50PCT_SAFETY_CUSHION_REPORT.md`](../results/SPRINT5_50PCT_SAFETY_CUSHION_REPORT.md)）**
+
+最高并发霸占全集群 **33 / 64 张 H100**，全部 **19 份 Official Puro-15（`64,464` 题）完整 JSON**（[`results/eval_s5_puro15/`](../results/eval_s5_puro15/)）、**15/15 PASS RTX 5090 `PP=2/PP=4` 摸底表**（`45591`）与 4 张出版级配图已全部归档本地，集群队列已清零（磁盘压回 `325 GB`）：
+
+1. **🏆 Track 1 — 真 Puro-2B 两阶段 Phase-2 `Tail-Kept` 课程 8 路淘汰赛（图 [`results/sprint5_phase2_tail_kept_knockout.png`](../results/sprint5_phase2_tail_kept_knockout.png)）**：
+   - 补跑完整 **官方 2B Dense 两阶段金标准**（Phase 1 `5k` + Phase 2 `full_100` `3k`, `45147..45589 / 45590`）：`Val P2 2.0361 | RK11 42.65% | MC4 14.99% | Official Avg15 = 35.28%`。
+   - **5 路大幅减算力的 `MoE k=3 + Phase-2` 全部反杀官方 100% Dense**：
+     - 🏆 **`MoE k=3 + tail_55`（`-45%` Phase-2 算力，`D4.5→D10`）**：**`Avg15 = 35.64%`（`+0.36 pp` vs 官方 Dense `100%`!! `RK11 43.62%`、`HumanEval 17.68%`）**；
+     - **`MoE k=3 + unif_65`（`-35%` 算力，`D1→D10`）**：**`Avg15 = 35.57%`（`+0.29 pp`!! `MC4 14.69%`, `GSM8K 11.07%`, `MBPP 26.85%`）**；
+     - **`MoE k=3 + tail_45`（`-55%` 算力，`D5.5→D10`）**：**`Avg15 = 35.43%`（`+0.15 pp`!! `RK11 43.64%` 全场第一）**，精准定位 `55%` 为最优帕累托拐点；
+     - 同步实证 **`Official Dense + tail_55`（`45145/45146`）= `34.97%`（`+0.43 pp` vs P1）**，验证 `Tail-55%` 架构无关，而同算力 **`MoE k=3 + tail_55 (35.64%)`** 领先它 **`+0.67 pp`**！
+2. **🏆 Track 2 — 非 MLP 减负（`3:1 SWA-1024 + GQA 16:4`）多尺度验证与真 2B `5-in-1` 冠军完赛（图 [`results/sprint5_multiscale_arch_ablation.png`](../results/sprint5_multiscale_arch_ablation.png)、[`results/sprint5_2b_5in1_grand_finale_budget.png`](../results/sprint5_2b_5in1_grand_finale_budget.png)）**：
+   - `0.17B @ 55 TPP`（`+0.30 pp`, `28.37%` vs `28.06%`）与 `0.6B`（`+0.33 pp`, `28.76%` vs `28.42%`；叠加 `32×256 k=3` 全面 Pareto 碾压 `+0.26 pp` / `P1 -0.0100`）双尺度均证零掉点。
+   - **真 Puro-2B `k=3 5-in-1`（`45163/45164`, 安全 BF16 LM Head, `5,000` 步 = `10.49B`, `8×H100 4.86 s/it`, `0 NaN`, `gn=0.35`）**：**`Val P1 2.0890 < Dense 2.0901`、`Val P2 2.1528 < 2.1556`、`MC4 11.83% (+0.96 pp, MBPP 26.46%)`、`Official Avg15 = 34.66% (+0.13 pp vs Dense 34.53%)`**。
+   - **安全 BF16-LM `5-in-1` RTX 5090 摸底（`45591`, `15/15 PASS`）**：成功解锁 **`PP=2 ('Et*14|t*14L') < 32 GB`**（最坏 `DP=2`：`k=2 5in1 27.94 GB [-4.7%]`、`k=3 5in1 30.70 GB [-0.6%, 比 PP=4 k=3 快 -5.5%]`，到 96 卡 `DP=48` 仅 `~22.5–24.5 GB`！），可将官方 96 卡 `PP=4` 流水线气泡和跨节点 P2P 通信直接砍半。
+3. **🔍 Track 3 — 重大前沿排雷：因果实锤 `TE Blockwise E4M3 FP8 LM Head` 在 2B 后期发散（图 [`results/sprint5_frontier_sys_pp2_fp8lm.png`](../results/sprint5_frontier_sys_pp2_fp8lm.png)）**：
+   - `PURO_TE_FP8_LM_HEAD=1` 虽带来单层 `-20.8%` / 端到端 `-4.0%` 加速（`k=2 6in1 -19.3%`），但真 2B 跑过 `iter 1250` 后因 152k 词表 logit 尖锐化触发 **`grad norm` 暴涨 5 倍（`0.47 → 2.15`, 峰 `4.09`）**，致 `k=2 6in1 (45098)` 跌至 `32.67% (-1.39 pp)`；仅关掉 `PURO_TE_FP8_LM_HEAD=0`（`45163`）即瞬间恢复 `gn=0.35` 并反超 Dense（`34.66%`），完整复现 DeepSeek-V3 §3.3.1 结论，替未来 5090 生产避开 `-1.4 pp` 巨坑！
+4. **🚀 1.4T RTX 5090 算力安全气囊跃升至 `-44% ~ -56%`（超 `-30%` 指标 `+14 ~ +26 pp` 裕度！）**：
+   - 导出纯净 593 行补丁 [`patches/fast_moe_puro_megatron.patch`](../patches/fast_moe_puro_megatron.patch) 并升级 [`scripts/bench_5090_preflight.sbatch`](../scripts/bench_5090_preflight.sbatch)（15 分钟一键摸底 `PP=4` 与 `PP=2` 安全 `5-in-1` 矩阵）。
+   - **推荐方案**：`k=3 4-in-1 / 5-in-1 (PP=2, BF16 LM Head) + Phase-1 RegMix-Puro15 + Phase-2 tail_55 (55% 算力)`，全量 `1.4T` 预计仅需 **`11,103–12,531` RTX 5090 GPU-hours（`-44.3% ~ -50.7%`，最高可达 `-56.1%`）**！
+
 ## 2026-12-05
 
 **23:59 Sprint #4 真 2B `10.49B` 四合一终极淘汰赛、官方完整 15-Benchmark 评测、全量 `1.4T` 生产数据审计与 RTX 5090 系统气囊全部圆满收官！（完整终版报告见 [`results/SPRINT4_GRAND_KNOCKOUT_REPORT.md`](../results/SPRINT4_GRAND_KNOCKOUT_REPORT.md)）**

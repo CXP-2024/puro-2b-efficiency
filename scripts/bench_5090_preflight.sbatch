@@ -1,36 +1,37 @@
 #!/usr/bin/env bash
-#SBATCH --job-name=s4-pp4-5090
+#SBATCH --job-name=s5-5090-preflight
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:4
 #SBATCH --cpus-per-task=32
 #SBATCH --mem=192G
-#SBATCH --time=00:25:00
+#SBATCH --time=00:35:00
 #SBATCH --output=/home/pcx/projects/puro/logs/%x-%j.out
 #
-# Sprint #4 Track C: Turn-Key 10-Minute RTX 5090 Pre-Flight & PP=4 Pipeline Layout Optimizer!
-# Runs on 4 GPUs (PP=4 DP=1, exact 1 pipeline group of Puro-2B's 96-GPU Phase 2 topology:
-# 73.3% of total GPU-hours!). Benchmarks:
-#   1. Official PP=4 layout 'Et*9|t*9|t*9|tL': Dense FP8 vs v3/v4.1 k=2, k=3, and 8x1536 k=1
-#   2. Rebalanced PP=4 layouts ('Et*8|t*8|t*8|t*4L', 'Et*7|t*8|t*8|t*5L', 'Et*7|t*7|t*7|t*7L')
+# Sprint #4 + Sprint #5 Turn-Key 15-Minute RTX 5090 Pre-Flight & PP=2 / PP=4 Layout Optimizer!
+# Runs on 4 GPUs (exact 1× PP=4 DP=1 group OR 2× PP=2 DP=2 groups of Puro-2B's 96-GPU Phase 2
+# topology, which burns 73.3% of total GPU-hours!). Benchmarks:
+#   1. Official PP=4 layout 'Et*9|t*9|t*9|tL': Dense FP8 vs Sprint #4 (4-in-1) vs Sprint #5 (6-in-1)
+#   2. Rebalanced PP=4 layouts ('Et*8|t*8|t*8|t*4L', 'Et*7|t*8|t*8|t*5L') for k=2, k=3, 32x512 k=3
+#   3. Sprint #5 Bubble-Halving PP=2 layout 'Et*14|t*14L' (halves 96-GPU PP bubble & P2P traffic!)
 #      measuring BOTH median step time AND exact per-stage peak VRAM vs 32.0 GB RTX 5090 ceiling!
 #
-# Run this SAME script on RTX 5090 cluster on Day 1 to lock final (engine, topk, PP=4 layout)!
+# Run this SAME script on the RTX 5090 cluster on Day 1 to lock final (PP, engine, topk, layout)!
 set -euo pipefail
 source ~/venvs/puro/env.sh
 cd ~/projects/puro
 
-LOG_DIR="results/sys_pp4_5090_preflight_${SLURM_JOB_ID}"
+LOG_DIR="results/sys_5090_preflight_${SLURM_JOB_ID}"
 mkdir -p "$LOG_DIR"
 GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader | sed -n '1p')
-echo "=== Sprint 4 PP=4 RTX 5090 Pre-Flight & Layout Sweep on $(hostname) (${GPU_NAME}), job=${SLURM_JOB_ID} ==="
+echo "=== Sprint 5 RTX 5090 Pre-Flight (PP=4 & PP=2 6-in-1 Sweep) on $(hostname) (${GPU_NAME}), job=${SLURM_JOB_ID} ==="
 date
 
 export TRAIN_DATA_PATH=/cfs/datasets/puro/train/phase1
 export VALID_DATA_PATH=/cfs/datasets/puro/valid/phase1
 export STRIPE_SHUFFLE=128
-export NUM_LAYERS=28 HIDDEN=2048 FFN=6144 HEADS=16 QUERY_GROUPS=8 KV_CHANNELS=128 UNTIE_EMBED=1
+export NUM_LAYERS=28 HIDDEN=2048 FFN=6144 HEADS=16 KV_CHANNELS=128 UNTIE_EMBED=1
 export SEQ_LEN=4096 LR=0.005 MIN_LR=0.0005 LR_DECAY_STYLE=power MUON_LR_MULT=3.5
-export EVAL_INTERVAL=1000 EVAL_ITERS=1 NO_SAVE=1 NGPU=4 PP_SIZE=4
+export EVAL_INTERVAL=1000 EVAL_ITERS=1 NO_SAVE=1 NGPU=4
 
 K2_ARGS=(
   --num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2
@@ -46,24 +47,29 @@ K3_ARGS=(
   --moe-router-score-function sigmoid --moe-router-enable-expert-bias
   --moe-router-bias-update-rate 0.002 --moe-router-dtype fp32
 )
-E8K1_ARGS=(
-  --num-experts 8 --moe-ffn-hidden-size 1536 --moe-router-topk 1
+FG32_ARGS=(
+  --num-experts 32 --moe-ffn-hidden-size 512 --moe-router-topk 3
   --moe-grouped-gemm --moe-token-dispatcher-type alltoall
   --moe-router-load-balancing-type aux_loss --moe-aux-loss-coeff 1e-4
   --moe-router-score-function sigmoid --moe-router-enable-expert-bias
   --moe-router-bias-update-rate 0.002 --moe-router-dtype fp32
 )
+# Sprint #5 Non-MLP Cut: 3:1 Sliding Window Attention (W=1024, 21/28 SWA + 7/28 Full)
+SWA_ARGS=(
+  --window-size 1024,0 --window-attn-skip-freq 4
+)
 
-run_pp4_case() {
-  local name="$1" fmoe="$2" fmoe_fp8="$3" mbs="$4" gbs="$5" layout="$6"
-  shift 6
-  echo ">>> CASE: ${name} | fmoe=${fmoe} fp8_exp=${fmoe_fp8} mbs=${mbs} gbs=${gbs} layout=${layout}"
+run_case() {
+  local name="$1" pp="$2" qg="$3" te_lm="$4" fmoe="$5" fmoe_fp8="$6" scale="$7" mbs="$8" gbs="$9" layout="${10}"
+  shift 10
+  echo ">>> CASE: ${name} | pp=${pp} qg=${qg} te_lm=${te_lm} fmoe=${fmoe} fp8_exp=${fmoe_fp8} mbs=${mbs} gbs=${gbs} layout=${layout}"
+  export PP_SIZE="$pp" QUERY_GROUPS="$qg" PURO_TE_FP8_LM_HEAD="$te_lm"
   export PRECISION=fp8 FAST_MOE="$fmoe" PURO_FAST_MOE_FP8="$fmoe_fp8" PURO_FAST_MOE_FP8_CACHE=1
-  export PURO_MOE_TOPK_SCALE=2.5
+  export PURO_MOE_TOPK_SCALE="$scale"
   export MICRO_BATCH="$mbs" GLOBAL_BATCH="$gbs"
   export TRAIN_SAMPLES=$((gbs * 8)) WARMUP_SAMPLES=$((gbs * 2))
   export MASTER_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("",0)); print(s.getsockname()[1]); s.close()')
-  export RUN_DIR="$HOME/projects/puro/runs/pp4_preflight_${SLURM_JOB_ID}/${name}"
+  export RUN_DIR="$HOME/projects/puro/runs/s5_5090_preflight_${SLURM_JOB_ID}/${name}"
   local out="${LOG_DIR}/${name}.log"
   if bash scripts/run_proxy.sh \
       --pipeline-model-parallel-layout "$layout" \
@@ -79,25 +85,30 @@ run_pp4_case() {
   grep -E "elapsed time per iteration|max allocated" "$out" | tail -n 8 || true
 }
 
-# Realistic PP=4 DP=1 batch: gbs=64 @ mbs=2 -> 32 microbatches per step (mirrors 96-GPU DP=24 GBS=1536 -> 32 mbs/rank!)
-# 1. Official Puro-2B Phase-2 layout 'Et*9|t*9|t*9|tL'
-run_pp4_case "01_dense_official_9991"    0 0 2 64 'Et*9|t*9|t*9|tL'
-run_pp4_case "02_v3_k2_official_9991"    1 0 2 64 'Et*9|t*9|t*9|tL' "${K2_ARGS[@]}"
-run_pp4_case "03_v4_k2_official_9991"    1 1 2 64 'Et*9|t*9|t*9|tL' "${K2_ARGS[@]}"
-run_pp4_case "04_v3_k3_official_9991"    1 0 2 64 'Et*9|t*9|t*9|tL' "${K3_ARGS[@]}"
-run_pp4_case "05_v4_k3_official_9991"    1 1 2 64 'Et*9|t*9|t*9|tL' "${K3_ARGS[@]}"
-run_pp4_case "06_v3_8x1536k1_9991"       1 0 2 64 'Et*9|t*9|t*9|tL' "${E8K1_ARGS[@]}"
-run_pp4_case "07_v4_8x1536k1_9991"       1 1 2 64 'Et*9|t*9|t*9|tL' "${E8K1_ARGS[@]}"
+# Realistic 96-GPU Phase-2 mirror on 4 GPUs (GBS=64 -> 32 mbs/rank for PP=4 DP=1, 16 mbs/rank for PP=2 DP=2)
+# --- Section A: Official PP=4 Reference & Sprint #4 4-in-1 ---
+run_case "01_pp4_dense_official_9991"    4 8 0 0 0 2.5 2 64 'Et*9|t*9|t*9|tL'
+run_case "02_pp4_s4_v3_k2_8884"          4 8 0 1 0 2.5 2 64 'Et*8|t*8|t*8|t*4L' "${K2_ARGS[@]}"
+run_case "03_pp4_s4_v3_k3_7885"          4 8 0 1 0 2.5 2 64 'Et*7|t*8|t*8|t*5L' "${K3_ARGS[@]}"
 
-# 2. Rebalanced PP=4 layouts (slashing 9-layer bottleneck stage down to 7-8 layers while checking <32 GB!)
-run_pp4_case "08_dense_bal_8884"         0 0 2 64 'Et*8|t*8|t*8|t*4L'
-run_pp4_case "09_v3_k2_bal_8884"         1 0 2 64 'Et*8|t*8|t*8|t*4L' "${K2_ARGS[@]}"
-run_pp4_case "10_v3_k2_bal_7885"         1 0 2 64 'Et*7|t*8|t*8|t*5L' "${K2_ARGS[@]}"
-run_pp4_case "11_v3_k2_bal_7777"         1 0 2 64 'Et*7|t*7|t*7|t*7L' "${K2_ARGS[@]}"
-run_pp4_case "12_v4_k2_bal_7885"         1 1 2 64 'Et*7|t*8|t*8|t*5L' "${K2_ARGS[@]}"
-run_pp4_case "13_v3_k3_bal_7885"         1 0 2 64 'Et*7|t*8|t*8|t*5L' "${K3_ARGS[@]}"
-run_pp4_case "14_v3_k2_bal_7885_mbs4"    1 0 4 64 'Et*7|t*8|t*8|t*5L' "${K2_ARGS[@]}"
-run_pp4_case "15_v4_k2_bal_7885_mbs4"    1 1 4 64 'Et*7|t*8|t*8|t*5L' "${K2_ARGS[@]}"
+# --- Section B: Sprint #5 Clean 5-in-1 (3:1 SWA-1024 + GQA 16:4 + SAFE BF16 LM Head!) on PP=4 ---
+# NOTE: Sprint #5 proved TE Blockwise E4M3 FP8 LM Head causes late-stage grad norm divergence (>iter 1250 @ 2B);
+#       ALWAYS use SAFE BF16 LM Head (te_lm=0) for production!
+run_case "04_pp4_s5_v3_k2_5in1_8884"     4 4 0 1 0 2.5 2 64 'Et*8|t*8|t*8|t*4L' "${K2_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "05_pp4_s5_v4_k2_5in1_8884"     4 4 0 1 1 2.5 2 64 'Et*8|t*8|t*8|t*4L' "${K2_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "06_pp4_s5_v3_k3_5in1_7885"     4 4 0 1 0 2.5 2 64 'Et*7|t*8|t*8|t*5L' "${K3_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "07_pp4_s5_v4_k3_5in1_7885"     4 4 0 1 1 2.5 2 64 'Et*7|t*8|t*8|t*5L' "${K3_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "08_pp4_s5_v3_fg32_5in1_8884"   4 4 0 1 0 3.5 2 64 'Et*8|t*8|t*8|t*4L' "${FG32_ARGS[@]}" "${SWA_ARGS[@]}"
+
+# --- Section C: Sprint #5 Bubble-Halving PP=2 ('Et*14|t*14L') <32 GB RTX 5090 Unlock (SAFE BF16 LM Head)! ---
+# Note: DP=2 here is WORST-CASE optimizer VRAM; at production 96-GPU DP=48 VRAM drops another ~5 GB!
+run_case "09_pp2_dense_14_14"            2 8 0 0 0 2.5 2 64 'Et*14|t*14L'
+run_case "10_pp2_s5_v3_k2_5in1_14_14"    2 4 0 1 0 2.5 2 64 'Et*14|t*14L' "${K2_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "11_pp2_s5_v4_k2_5in1_14_14"    2 4 0 1 1 2.5 2 64 'Et*14|t*14L' "${K2_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "12_pp2_s5_v3_k3_5in1_14_14"    2 4 0 1 0 2.5 2 64 'Et*14|t*14L' "${K3_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "13_pp2_s5_v4_k3_5in1_14_14"    2 4 0 1 1 2.5 2 64 'Et*14|t*14L' "${K3_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "14_pp2_s5_v3_fg32_5in1_14_14"  2 4 0 1 0 3.5 2 64 'Et*14|t*14L' "${FG32_ARGS[@]}" "${SWA_ARGS[@]}"
+run_case "15_pp2_s5_v3_k2_5in1_mbs4"     2 4 0 1 0 2.5 4 64 'Et*14|t*14L' "${K2_ARGS[@]}" "${SWA_ARGS[@]}"
 
 python3 - "$LOG_DIR" << 'PY'
 import json, os, re, statistics, sys
@@ -126,7 +137,7 @@ for fn in sorted(os.listdir(d)):
         pk = max(rank_mems.values())
     if steady:
         med = statistics.median(steady)
-        if name.startswith("01_dense_official"):
+        if name.startswith("01_pp4_dense_official"):
             base_ms = med
         rel = f"{(med / base_ms - 1.0) * 100:+.1f}%" if base_ms else "base"
         safe = "YES" if pk < 31.5 else "NO (>32G)"
@@ -145,5 +156,5 @@ for fn in sorted(os.listdir(d)):
 open(os.path.join(d, "summary.json"), "w").write(json.dumps(rows, indent=2))
 print(f"\nSaved {os.path.join(d, 'summary.json')}")
 PY
-rm -rf "$HOME/projects/puro/runs/pp4_preflight_${SLURM_JOB_ID}"
+rm -rf "$HOME/projects/puro/runs/s5_5090_preflight_${SLURM_JOB_ID}"
 date

@@ -1,0 +1,138 @@
+{
+  "label": "s5_2b_p2_dense_full100",
+  "checkpoint": "/home/pcx/projects/puro/runs/s5_2b_p2_dense_full100/ckpt",
+  "iteration": 8000,
+  "soup_steps": null,
+  "fast_moe": "0",
+  "tasks": {
+    "arc_easy": {
+      "n": 2376,
+      "acc": 0.68729,
+      "acc_norm": 0.630051,
+      "elapsed_s": 7.72
+    },
+    "arc_challenge": {
+      "n": 1172,
+      "acc": 0.338737,
+      "acc_norm": 0.357509,
+      "elapsed_s": 2.5
+    },
+    "hellaswag": {
+      "n": 10042,
+      "acc": 0.418741,
+      "acc_norm": 0.542123,
+      "elapsed_s": 39.11
+    },
+    "lambada_openai": {
+      "n": 5153,
+      "acc": 0.479332,
+      "ppl": 12.0836,
+      "mean_nll": 2.491845,
+      "elapsed_s": 5.11
+    },
+    "piqa": {
+      "n": 1838,
+      "acc": 0.723069,
+      "acc_norm": 0.73123,
+      "elapsed_s": 1.9
+    },
+    "winogrande": {
+      "n": 1267,
+      "acc": 0.584057,
+      "elapsed_s": 0.97
+    },
+    "mmlu": {
+      "n": 14042,
+      "acc": 0.271258,
+      "elapsed_s": 16.38
+    },
+    "ceval": {
+      "n": 1346,
+      "acc": 0.253343,
+      "elapsed_s": 1.35
+    },
+    "boolq": {
+      "n": 3270,
+      "acc": 0.485321,
+      "elapsed_s": 4.84
+    },
+    "commonsense_qa": {
+      "n": 1221,
+      "acc": 0.211302,
+      "elapsed_s": 0.63
+    },
+    "social_iqa": {
+      "n": 1954,
+      "acc": 0.408393,
+      "acc_norm": 0.447288,
+      "elapsed_s": 2.81
+    },
+    "mmlu_pro": {
+      "n": 12032,
+      "acc": 0.114195,
+      "elapsed_s": 24.02
+    },
+    "bbh": {
+      "n": 5508,
+      "num_subtasks": 23,
+      "acc": 0.317596,
+      "elapsed_s": 39.89,
+      "subtasks": {
+        "boolean_expressions": 0.496,
+        "causal_judgement": 0.481283,
+        "date_understanding": 0.188,
+        "disambiguation_qa": 0.38,
+        "formal_fallacies": 0.452,
+        "geometric_shapes": 0.084,
+        "hyperbaton": 0.516,
+        "logical_deduction_five_objects": 0.236,
+        "logical_deduction_seven_objects": 0.144,
+        "logical_deduction_three_objects": 0.336,
+        "movie_recommendation": 0.273092,
+        "navigate": 0.48,
+        "penguins_in_a_table": 0.239726,
+        "reasoning_about_colored_objects": 0.088,
+        "ruin_names": 0.217742,
+        "salient_translation_error_detection": 0.216,
+        "snarks": 0.516854,
+        "sports_understanding": 0.496,
+        "temporal_sequences": 0.256,
+        "tracking_shuffled_objects_five_objects": 0.212,
+        "tracking_shuffled_objects_seven_objects": 0.148,
+        "tracking_shuffled_objects_three_objects": 0.344,
+        "web_of_lies": 0.504
+      }
+    },
+    "gsm8k": {
+      "n": 1319,
+      "acc": 0.112206,
+      "elapsed_s": 167.15
+    },
+    "math500": {
+      "n": 500,
+      "acc": 0.066,
+      "elapsed_s": 132.56
+    },
+    "humaneval": {
+      "n": 164,
+      "pass@1": 0.164634,
+      "acc": 0.164634,
+      "elapsed_s": 97.57
+    },
+    "mbpp": {
+      "n": 257,
+      "pass@1": 0.256809,
+      "acc": 0.256809,
+      "elapsed_s": 59.44
+    }
+  },
+  "avg_3bench": 0.550502,
+  "avg_all": 0.481113,
+  "avg_puro11_rk": 0.426539,
+  "valid_loss": {
+    "overall_valid": 2.109072
+  },
+  "valid_phase2_loss": 2.036053,
+  "avg_puro4_mc": 0.149912,
+  "avg_puro15": 0.352772
+}

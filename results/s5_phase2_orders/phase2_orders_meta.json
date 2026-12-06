@@ -1,0 +1,114 @@
+{
+  "p2_full_100pct_3000": {
+    "shard_start": 0,
+    "shard_end": 57218,
+    "shard_frac_range": [
+      0.0,
+      1.0
+    ],
+    "num_shards_picked": 379,
+    "first_shard": 0,
+    "last_shard": 57216,
+    "total_rows": 1552384,
+    "target_steps": 3000,
+    "target_tokens_B": 6.291,
+    "order_file": "/home/pcx/projects/puro/results/s5_phase2_orders/p2_full_100pct_3000.npy",
+    "size_MB": 12.42
+  },
+  "p2_front_65pct_1950": {
+    "shard_start": 0,
+    "shard_end": 37192,
+    "shard_frac_range": [
+      0.0,
+      0.65
+    ],
+    "num_shards_picked": 248,
+    "first_shard": 0,
+    "last_shard": 37191,
+    "total_rows": 1015808,
+    "target_steps": 1950,
+    "target_tokens_B": 4.089,
+    "order_file": "/home/pcx/projects/puro/results/s5_phase2_orders/p2_front_65pct_1950.npy",
+    "size_MB": 8.13
+  },
+  "p2_unif_65pct_1950": {
+    "shard_start": 0,
+    "shard_end": 57218,
+    "shard_frac_range": [
+      0.0,
+      1.0
+    ],
+    "num_shards_picked": 248,
+    "first_shard": 0,
+    "last_shard": 57216,
+    "total_rows": 1015808,
+    "target_steps": 1950,
+    "target_tokens_B": 4.089,
+    "order_file": "/home/pcx/projects/puro/results/s5_phase2_orders/p2_unif_65pct_1950.npy",
+    "size_MB": 8.13
+  },
+  "p2_tail_65pct_1950": {
+    "shard_start": 20026,
+    "shard_end": 57218,
+    "shard_frac_range": [
+      0.35,
+      1.0
+    ],
+    "num_shards_picked": 248,
+    "first_shard": 20026,
+    "last_shard": 57216,
+    "total_rows": 1015808,
+    "target_steps": 1950,
+    "target_tokens_B": 4.089,
+    "order_file": "/home/pcx/projects/puro/results/s5_phase2_orders/p2_tail_65pct_1950.npy",
+    "size_MB": 8.13
+  },
+  "p2_tail_55pct_1650": {
+    "shard_start": 25748,
+    "shard_end": 57218,
+    "shard_frac_range": [
+      0.45,
+      1.0
+    ],
+    "num_shards_picked": 211,
+    "first_shard": 25748,
+    "last_shard": 57216,
+    "total_rows": 864256,
+    "target_steps": 1650,
+    "target_tokens_B": 3.46,
+    "order_file": "/home/pcx/projects/puro/results/s5_phase2_orders/p2_tail_55pct_1650.npy",
+    "size_MB": 6.91
+  },
+  "p2_tail_45pct_1350": {
+    "shard_start": 31470,
+    "shard_end": 57218,
+    "shard_frac_range": [
+      0.55,
+      1.0
+    ],
+    "num_shards_picked": 173,
+    "first_shard": 31470,
+    "last_shard": 57216,
+    "total_rows": 708608,
+    "target_steps": 1350,
+    "target_tokens_B": 2.831,
+    "order_file": "/home/pcx/projects/puro/results/s5_phase2_orders/p2_tail_45pct_1350.npy",
+    "size_MB": 5.67
+  },
+  "p2_tailbias_55pct_1650": {
+    "description": "Tail-Biased 55% hybrid: 20% sparse ascending D1..D4.5 + 80% dense ascending D4.5..D10",
+    "shard_start": 0,
+    "shard_end": 57218,
+    "split_shard": 25748,
+    "n_lo_shards": 42,
+    "n_hi_shards": 169,
+    "num_shards_picked": 211,
+    "first_shard": 0,
+    "last_shard": 57216,
+    "total_rows": 864256,
+    "target_steps": 1650,
+    "target_tokens_B": 3.46,
+    "order_file": "/home/pcx/projects/puro/results/s5_phase2_orders/p2_tailbias_55pct_1650.npy",
+    "size_MB": 6.91
+  }
+}

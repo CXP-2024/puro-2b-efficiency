@@ -1,3 +1,131 @@
+diff --git a/megatron/core/models/gpt/gpt_model.py b/megatron/core/models/gpt/gpt_model.py
+index e287344c1..85e0fe928 100644
+--- a/megatron/core/models/gpt/gpt_model.py
++++ b/megatron/core/models/gpt/gpt_model.py
+@@ -1,3 +1,4 @@
++import os
+ # Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ 
+ from collections import OrderedDict
+@@ -238,20 +239,38 @@ class GPTModel(LanguageModule):
+                 self.embedding_activation_buffer = None
+                 self.grad_output_buffer = None
+ 
+-            self.output_layer = tensor_parallel.ColumnParallelLinear(
+-                config.hidden_size,
+-                self.vocab_size,
+-                config=config,
+-                init_method=config.init_method,
+-                bias=False,
+-                skip_bias_add=False,
+-                gather_output=not self.parallel_output,
+-                skip_weight_param_allocation=self.pre_process
+-                and self.share_embeddings_and_output_weights,
+-                embedding_activation_buffer=self.embedding_activation_buffer,
+-                grad_output_buffer=self.grad_output_buffer,
+-                tp_group=self.pg_collection.tp,
+-            )
++            # PURO_TE_FP8_LM_HEAD hook (native TE blockwise FP8 Linear for 152k LM Head, -20.8%!)
++            _skip_w = self.pre_process and self.share_embeddings_and_output_weights
++            if os.environ.get("PURO_TE_FP8_LM_HEAD", "0") == "1" and self.parallel_output and not _skip_w:
++                from megatron.core.extensions.transformer_engine import TEColumnParallelLinear
++                self.output_layer = TEColumnParallelLinear(
++                    config.hidden_size,
++                    self.vocab_size,
++                    config=config,
++                    init_method=config.init_method,
++                    gather_output=False,
++                    bias=False,
++                    skip_bias_add=False,
++                    is_expert=False,
++                    skip_weight_param_allocation=self.pre_process
++                    and self.share_embeddings_and_output_weights,
++                    tp_group=self.pg_collection.tp,
++                )
++            else:
++                self.output_layer = tensor_parallel.ColumnParallelLinear(
++                    config.hidden_size,
++                    self.vocab_size,
++                    config=config,
++                    init_method=config.init_method,
++                    bias=False,
++                    skip_bias_add=False,
++                    gather_output=not self.parallel_output,
++                    skip_weight_param_allocation=self.pre_process
++                    and self.share_embeddings_and_output_weights,
++                    embedding_activation_buffer=self.embedding_activation_buffer,
++                    grad_output_buffer=self.grad_output_buffer,
++                    tp_group=self.pg_collection.tp,
++                )
+ 
+         if self.pre_process or self.post_process or self.mtp_process:
+             self.setup_embeddings_and_output_layer()
+@@ -682,9 +701,48 @@ class GPTModel(LanguageModule):
+                     hidden_states.squeeze(1).unsqueeze(0)
+                 ).unsqueeze(1)
+ 
+-        logits, _ = self.output_layer(
+-            hidden_states, weight=output_weight, runtime_gather_output=runtime_gather_output
+-        )
++        # PURO_CHUNKED_LM_CE hook (env-gated zero-materialization BF16/FP8 LM Head + CE)
++        _puro_ce_mode = os.environ.get("PURO_CHUNKED_LM_CE", "").strip().lower()
++        if (
++            _puro_ce_mode in ("bf16", "fp8")
++            and labels is not None
++            and not in_inference_mode
++            and self.training
++            and not self.output_layer.sequence_parallel
++            and self.config.tensor_model_parallel_size == 1
++            and self.output_layer.bias is None
++        ):
++            from fast_moe.chunked_ce import chunked_linear_cross_entropy
++            _w = output_weight if output_weight is not None else self.output_layer.weight
++            return chunked_linear_cross_entropy(hidden_states, _w, labels, mode=_puro_ce_mode)
++
++        # PURO_FP8_LM_HEAD hook (single-pass fused Triton rowwise FP8 LM Head, feeds native TE CE)
++        if (
++            os.environ.get("PURO_FP8_LM_HEAD", "0") == "1"
++            and not in_inference_mode
++            and self.training
++            and not self.output_layer.sequence_parallel
++            and self.config.tensor_model_parallel_size == 1
++            and self.output_layer.bias is None
++        ):
++            from fast_moe.fp8_lm_head import fp8_lm_head
++            _w = output_weight if output_weight is not None else self.output_layer.weight
++            logits = fp8_lm_head(hidden_states, _w)
++        elif (
++            os.environ.get("PURO_TE_FP8_LM_HEAD", "0") == "1"
++            and self.parallel_output
++            and output_weight is None
++        ):
++            import transformer_engine.pytorch as _te
++            from transformer_engine.common.recipe import Float8BlockScaling as _F8Blk, Format as _F8Fmt
++            if not hasattr(self, "_puro_te_lm_recipe"):
++                self._puro_te_lm_recipe = _F8Blk(fp8_format=_F8Fmt.E4M3)
++            with _te.fp8_autocast(enabled=self.training, fp8_recipe=self._puro_te_lm_recipe):
++                logits, _ = self.output_layer(hidden_states)
++        else:
++            logits, _ = self.output_layer(
++                hidden_states, weight=output_weight, runtime_gather_output=runtime_gather_output
++            )
+ 
+         # Restore sequence parallel execution to the output layer if necessary.
+         if sequence_parallel_override:
+@@ -822,9 +880,10 @@ class GPTModel(LanguageModule):
+         # Old GPT checkpoints only stored the output layer weight key. So we remove the
+         # _extra_state key but check that it doesn't contain any data anyway
+         output_extra_state = sharded_state_dict.pop(output_layer_extra_state_key, None)
+-        assert not (
+-            output_extra_state and output_extra_state.data
+-        ), f'Expected output layer extra state to be empty, got: {output_extra_state}'
++        if os.environ.get("PURO_TE_FP8_LM_HEAD", "0") != "1":
++            assert not (
++                output_extra_state and output_extra_state.data
++            ), f'Expected output layer extra state to be empty, got: {output_extra_state}'
+ 
+         # Multi-Token Prediction (MTP) need embedding layer in mtp process stage.
+         # If MTP is not placed in the pre processing stage, we need to maintain a copy of
 diff --git a/megatron/core/optimizer/emerging_optimizers.py b/megatron/core/optimizer/emerging_optimizers.py
 index 5a46f8d3d..d2000ddb0 100644
 --- a/megatron/core/optimizer/emerging_optimizers.py
