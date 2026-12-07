@@ -147,6 +147,11 @@ def build_fast_grouped_experts(num_local_experts: int, config):
                     m_pad_max,
                     topk,
                 )
+            if self.training and os.environ.get("PURO_NVFP4_SIM", "0") == "1":
+                from .nvfp4_sim import nvfp4_sim_active, nvfp4_grouped_mm_sim
+
+                if nvfp4_sim_active():
+                    return nvfp4_grouped_mm_sim(x_in, self.weight_fc1, self.weight_fc2, offs, triton_swiglu)
             fc1_out = torch._grouped_mm(x_in, self.weight_fc1.transpose(1, 2), offs=offs)
             act_out = triton_swiglu(fc1_out)
             return torch._grouped_mm(act_out, self.weight_fc2.transpose(1, 2), offs=offs)

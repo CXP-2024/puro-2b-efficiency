@@ -35,6 +35,7 @@ ALF_COMMON=(
   --moe-router-dtype fp32
 )
 
+export PURO_BLOCK_ATTNRES=0 PURO_ENGRAM=0 PURO_NVFP4_SIM=0
 case "$EXP" in
   e0_dense)
     export PURO_FAST_MOE=0
@@ -116,6 +117,61 @@ case "$EXP" in
     export PURO_FAST_MOE=1
     NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0
     EXTRA_ARGS+=(--num-experts 32 --moe-ffn-hidden-size 256 --moe-router-topk 3 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}")
+    ;;
+  0b6_shk2)
+    export PURO_FAST_MOE=1
+    NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --moe-shared-expert-intermediate-size 384 "${ALF_COMMON[@]}")
+    ;;
+  0b6_k3_attnres)
+    export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8
+    NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 3 "${ALF_COMMON[@]}")
+    ;;
+  0b6_k3_engram)
+    export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"
+    NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 3 "${ALF_COMMON[@]}")
+    ;;
+  0b6_k3_mtp1)
+    export PURO_FAST_MOE=1
+    NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 3 --mtp-num-layers 1 --mtp-loss-scaling-factor 0.1 "${ALF_COMMON[@]}")
+    ;;
+  0b6_puronext)
+    export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"
+    NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --moe-shared-expert-intermediate-size 384 "${ALF_COMMON[@]}")
+    ;;
+  0b6_puronext_mtp1)
+    export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"
+    NUM_LAYERS=28; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --moe-shared-expert-intermediate-size 384 --mtp-num-layers 1 --mtp-loss-scaling-factor 0.1 "${ALF_COMMON[@]}")
+    ;;
+  2b_shk2_attnres)
+    export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 "${ALF_COMMON[@]}")
+    ;;
+  2b_k3_attnres)
+    export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 3 "${ALF_COMMON[@]}")
+    ;;
+  2b_puronext)
+    export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 "${ALF_COMMON[@]}")
+    ;;
+  2b_shk2_engr)
+    export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 "${ALF_COMMON[@]}")
+    ;;
+  2b_shk2_engr_mtp1)
+    export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"
+    NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
+    EXTRA_ARGS+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 --mtp-num-layers 1 --mtp-loss-scaling-factor 0.1 "${ALF_COMMON[@]}")
     ;;
   2b_dense)
     export PURO_FAST_MOE=0

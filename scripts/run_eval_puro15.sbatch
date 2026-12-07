@@ -71,6 +71,7 @@ for item in "${LIST[@]}"; do
     NUM_LAYERS=28; HIDDEN=2048; FFN=6144; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=128; UNTIE_EMBED=1
     GEN_EXTRA=()
     ALF_COMMON=(--moe-grouped-gemm --moe-token-dispatcher-type alltoall --moe-router-load-balancing-type aux_loss --moe-aux-loss-coeff 1e-4 --moe-router-score-function sigmoid --moe-router-enable-expert-bias --moe-router-bias-update-rate 0.001 --moe-router-dtype fp32)
+    export PURO_BLOCK_ATTNRES=0 PURO_ENGRAM=0 PURO_NVFP4_SIM=0
     case "$exp" in
       2b_dense) export PURO_FAST_MOE=0 ;;
       2b_moe_k2) export PURO_FAST_MOE=1; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 "${ALF_COMMON[@]}") ;;
@@ -83,7 +84,20 @@ for item in "${LIST[@]}"; do
       0b6_32k3) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 256 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
       0b6_nmlp) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
       0b6_6in1) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 256 --moe-router-topk 3 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
+      0b6_moe_k3) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
+      0b6_shk2) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --moe-shared-expert-intermediate-size 384 "${ALF_COMMON[@]}") ;;
+      0b6_k3_attnres) export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
+      0b6_k3_engram) export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
+      0b6_k3_mtp1) export PURO_FAST_MOE=1; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 3 --mtp-num-layers 1 --mtp-loss-scaling-factor 0.1 "${ALF_COMMON[@]}") ;;
+      0b6_puronext) export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --moe-shared-expert-intermediate-size 384 "${ALF_COMMON[@]}") ;;
+      0b6_puronext_mtp1) export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"; HIDDEN=1024; FFN=3072; HEADS=16; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 384 --moe-router-topk 2 --moe-shared-expert-intermediate-size 384 --mtp-num-layers 1 --mtp-loss-scaling-factor 0.1 "${ALF_COMMON[@]}") ;;
+      2b_shk2_attnres) export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 "${ALF_COMMON[@]}") ;;
+      2b_k3_attnres) export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
+      2b_puronext) export PURO_FAST_MOE=1 PURO_BLOCK_ATTNRES=1 PURO_ATTNRES_BLOCKS=8 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 "${ALF_COMMON[@]}") ;;
+      2b_shk2_engr) export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 "${ALF_COMMON[@]}") ;;
+      2b_shk2_engr_mtp1) export PURO_FAST_MOE=1 PURO_ENGRAM=1 PURO_ENGRAM_LAYERS="2,14"; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 768 --moe-router-topk 2 --moe-shared-expert-intermediate-size 768 --mtp-num-layers 1 --mtp-loss-scaling-factor 0.1 "${ALF_COMMON[@]}") ;;
       e1a_k2) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 192 --moe-router-topk 2 "${ALF_COMMON[@]}") ;;
+      e1b_k3) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 192 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
       0b17_32k3) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=8; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 128 --moe-router-topk 3 "${ALF_COMMON[@]}") ;;
       0b17_swagqa) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 16 --moe-ffn-hidden-size 192 --moe-router-topk 2 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
       0b17_6in1) export PURO_FAST_MOE=1; HIDDEN=512; FFN=1536; HEADS=8; QUERY_GROUPS=4; KV_CHANNELS=64; UNTIE_EMBED=0; GEN_EXTRA+=(--num-experts 32 --moe-ffn-hidden-size 128 --moe-router-topk 3 --window-size 1024,0 --window-attn-skip-freq 4 "${ALF_COMMON[@]}") ;;
@@ -91,6 +105,12 @@ for item in "${LIST[@]}"; do
     esac
     UNTIE_FLAG=()
     [[ "$UNTIE_EMBED" == "1" ]] && UNTIE_FLAG=(--untie-embeddings-and-output-weights)
+    if [[ -n "${soup:-}" ]]; then
+      GEN_EXTRA+=(--eval-soup-steps "${soup//+/,}")
+    fi
+    if [[ "${freeze_router:-0}" == "1" ]]; then
+      GEN_EXTRA+=(--eval-soup-freeze-router)
+    fi
 
     PURO_MOE_TOPK_SCALE="${topk_scale:-}" \
     python -m torch.distributed.run --nproc-per-node 1 --master-port "$FREE_PORT" \

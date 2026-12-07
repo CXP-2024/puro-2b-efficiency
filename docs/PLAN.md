@@ -1,6 +1,6 @@
 # 计划
 
-最后更新：2026-12-06（Sprint #1–#5 全部 H100 攻坚圆满收官：Phase-2 `Tail-Kept 55%` 以 `-45%` 算力拿下 `35.64%` 反杀官方 100% 两阶段 Dense `35.28% (+0.36 pp)`；安全 BF16-LM `5-in-1` 解锁 RTX 5090 `PP=2 < 32 GB` 且真 2B 跑赢 Dense `34.66%`；因果排雷 FP8 LM Head 后期发散坑；1.4T RTX 5090 预估算力直省 **`44%–56%`**，仅剩 5090 开放后 15 分钟 `bench_5090_preflight.sbatch` 摸底即可发车）
+最后更新：2026-12-07（Sprint #1–#6 全部 H100 攻坚与前沿突破圆满收官：Sprint #5 已锁死零风险 `-44% ~ -51%` 算力气囊 [`11,103–12,531 H`, `35.64%` 反杀两阶段 Dense `35.28%`, `PP=2 < 32 GB`]；Sprint #6 再进一步完成 `0.6B` 四项前沿技术 `4/4` 清扫 [`MTP-1 +0.85 pp`, `Shared+k2 +0.70 pp`, `Engram +0.49 pp`, `1/√D AttnRes +0.21 pp`] 与 **`98.8%` 严格线性可加性**、`Puro-Next True-2B` 真 2B `400.7 TFLOP/s/GPU` 暴甩前代 `-0.0369 nats` 且未退火即反超完全退火 Dense MC-4、True-2B `Frozen-Router Soup` 2/2 稳赢均匀 Soup、以及 Blackwell `Hybrid 80% NVFP4 → 20% FP8` 实现 **`0.00 pp` 精确零掉点**，打通 Tier-1 `-50.7%` → Tier-2 `-52.9%` → Tier-3 `-61.8%` 三级 5090 路线图！）
 
 ## 1. 问题
 
@@ -120,5 +120,12 @@ MoE 的收益依赖“容量受限”这个前提，所以代理实验必须在�
   - **Official Puro-15 零填充 KV-Cache 评测链路**：覆盖全 15 项 + LAMBADA + C-Eval（`64,464` 题），修复 `StaticInferenceContext` 左填充泄露并过 `4/4 PASS` 自检；`0.6B @ 10.49B` 等算力证明 `RegMix-Puro15` 赢 `+0.59 pp`（Math+Code `4/4` 全胜）并反超 `2B Dense @ 4.19B`。
   - **全量 `438.95B` Phase-1 生产索引（`42994`）+ `960B` Phase-2 审计（`43032`）**：全量 epoch `≤ 2.44× < 4.0×`，证实 Phase 2 严格单调课程（`Math 19.9% → 27.9%`），确立“Phase 1 用 RegMix、Phase 2 保持原序”铁律。
   - **RTX 5090 `<32 GB` 气囊（`43494`, `44607`, `43073`）**：截获官方 `'9991'` 布局 Stage-0 OOM（`33.2–36.8 GB`），重平衡为 `'Et*8|t*8|t*8|t*4L'`（`k=2`: `30.15 GB`, `-5.92%` vs 官方 Dense）与 `'Et*7|t*8|t*8|t*5L'`（`k=3`: `29.82 GB`），叠加单层零同步 CUDA-Graph `-3.4% ~ -5.4%` 气囊。
-- [ ] M5：RTX 5090 开放后 10 分钟执行 `sbatch scripts/bench_5090_preflight.sbatch`，按 `k=3` vs `k=2` 决策树锁定最终 5090 换算并启动 `1.4T` 正式训练
+- [x] M4f（Sprint #5 50% 安全气囊：Phase-2 `Tail-Kept 55%`、安全 BF16-LM `5-in-1` 解锁 `PP=2 < 32 GB` 与 FP8 LM Head 排雷，2026-12-06，见 [results/SPRINT5_50PCT_SAFETY_CUSHION_REPORT.md](../results/SPRINT5_50PCT_SAFETY_CUSHION_REPORT.md)）：
+  - **真 2B 两阶段 Phase-2 8 路淘汰赛**：`MoE k=3 + tail_55`（`-45%` Phase-2 算力）以 **`35.64%`** 反杀官方 100% 两阶段 Dense **`35.28%`（`+0.36 pp`）**，5 路减算力 MoE 全部击败 Dense。
+  - **非 MLP 减负（`3:1 SWA-1024 + GQA 16:4`）+ 安全 BF16-LM `5-in-1`**：真 2B `k=3 5-in-1 (45163)` 以 `34.66%` 反超 Dense `34.53%`，并解锁 RTX 5090 `PP=2 < 32 GB`（`27.94–30.70 GB`）；同时因果定位 `TE FP8 LM Head` 在 2B 后期引发 `grad norm` 暴涨 5×（`-1.39 pp`）的隐患并彻底避坑。
+- [x] M4g（Sprint #6 `Puro-Next` 前沿架构、Blackwell `NVFP4` 混合门控与 Phase-3 冻结路由 Soup，2026-12-07，见 [results/SPRINT6_PURONEXT_REPORT.md](../results/SPRINT6_PURONEXT_REPORT.md)）：
+  - **`0.6B` 四项前沿架构 `4/4` 清扫 + `98.8%` 可加性**：`MTP-1 (+0.85 pp, 0% 推理成本)`、`Shared+k2 (+0.70 pp)`、`Compact GPU Engram (+0.49 pp, +3.6% 步时)`、`1/√D Block AttnRes (+0.21 pp)` 全胜对照；双重根治 `Block AttnRes × MuonH` 的 `+27.2 GB` 显存与 `|w·K|=55` 坍塌后因 `+22.4%` 步时果断剪枝；三冠王叠加实测 `98.8%` 严格线性可加。
+  - **`Puro-Next True-2B`（`Shared+k2 + Engram + MTP-1`）**：实测 `400.7 TFLOP/s/GPU`（`8×H100 6.50 s/it` / `4×H100 12.96 s/it`），`iter 2,000` 未退火状态下甩开同调度 S4 `k=2` `-0.0369 nats` 且 `MC-4 5.67%` 已反超完全退火官方 2B Dense (`5.01%`)。
+  - **Blackwell `NVFP4` Quartet-II 配对门控**：`Hybrid 80% NVFP4 → 20% FP8` 实现 **`0.00 pp` 精确零掉点（`24.10% == 24.10%`）**；True-2B `Frozen-Router 6-Ckpt MoE Soup` **2/2** 严格击败均匀 Soup（`+0.11 pp / +0.05 pp`），三级 5090 路线图覆盖 **`-50.7% → -52.9% → -61.8%`（`11,103 → ~8,600 H`）**。
+- [ ] M5：RTX 5090 开放后 15 分钟执行 `sbatch scripts/bench_5090_preflight.sbatch`，按 Tier-1/2/3 决策树锁定最终 5090 换算并启动 `1.4T` 正式训练
 - [ ] M6：final presentation 与 report

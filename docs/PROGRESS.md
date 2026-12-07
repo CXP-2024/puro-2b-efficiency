@@ -2,6 +2,32 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-07
+
+**22:40 Sprint #6 24 小时“Puro-Next 前沿架构、Blackwell `NVFP4` 混合门控与 Phase-3 冻结路由 Soup”四线总攻圆满收官！（完整终版报告见 [`results/SPRINT6_PURONEXT_REPORT.md`](../results/SPRINT6_PURONEXT_REPORT.md)）**
+
+全部实验 100% 锁定官方终版数据集 `puro-historical-v1-20261202`（`1.4006T`, `sha256: 0a6d2f6e...`），落地 3 大全新自研前沿模块（[`fast_moe/block_attnres.py`](../fast_moe/block_attnres.py)、[`fast_moe/engram.py`](../fast_moe/engram.py)、[`fast_moe/nvfp4_sim.py`](../fast_moe/nvfp4_sim.py)）与全新 `Puro-Megatron` 补丁（[`patches/fast_moe_puro_megatron.patch`](../patches/fast_moe_puro_megatron.patch)，`7 files, +395/-46`），全部 **17 份 Official Puro-15（`64,464` 题）完整 JSON**（[`results/eval_s6_puro15/`](../results/eval_s6_puro15/)）与 4 张出版级配图归档本地，集群队列已清零（`iter_0002021` & `iter_0001496` 续训检查点完好保留）：
+
+1. **🏆 Track A — `0.6B` 前沿架构四连胜清扫（`4/4` 全胜！）& `98.8%` 严格线性可加性（图 [`results/sprint6_0b6_frontier_knockout.png`](../results/sprint6_0b6_frontier_knockout.png)）**：
+   - 在完全相同的 `0.6B (28L/1024H)`、`RegMix-Puro15`、`1,500` 步（`3.15B` tok）全退火对照下，4 项前沿技术 **4/4 全部击败 Sprint #4 冠军 `base_k3 (28.28%)`**：
+     - 🥇 **`Native Megatron MTP-1`**（`46125..46703`，**0% 推理开销**）：**`Avg15 = 29.13% (+0.85 pp!!)`**，`RK-11 = 38.60% (+0.99 pp)`，`Val P1 = 2.4562 (-0.0071)`；
+     - 🥈 **`Shared Dense + Routed k=2`**（`46077..46089`，同 `37.5%` 激活宽度，显存低于 `k=3`）：**`Avg15 = 28.98% (+0.70 pp!!)`**，`MC-4 #1 = 3.41%`（`HumanEval 7.93%`）；
+     - 🥉 **`Compact GPU Engram (L2, L14)`**（`46037..46076`，**仅 `+3.6%` 步时开销**）：**`Avg15 = 28.78% (+0.49 pp!!)`**，`RK-11 #2 = 38.43% (+0.82 pp)`；
+     - **`1/sqrt(D)`-Scaled `Block AttnRes`**（`46457..46472`）：**`Avg15 = 28.50% (+0.21 pp)`**。
+   - **双重因果排雷 `Block AttnRes × MuonH`**：先以零拷贝解析反向 `_BlockAttnResAggFn` 砍掉 **`-27.2 GB` 显存暴涨**（`56.6 → 29.4 GB`，FP32 gradcheck `8.34e-7`）与 `1.87×` 步时；再直查 `iter 432` DCP 权重定位 MuonH 高 LR 导致未缩放 `|w·K| ≈ 55.0` 的 softmax 坍塌（`46109..46113`），加入 `1/sqrt(D)` 缩放彻底治愈并翻正至 `+0.21 pp`；但因 Python 循环在真 2B 带来 `+22.4%` 步时开销，按帕累托纪律果断从 Speedrun 生产配方剪枝。
+   - **三冠王可加性实测（`0.6B Puro-Next` = `Shared+k2 + Engram + MTP-1`, `47087..50550`）**：`iter 1,250` 实测 **`2.5440` vs `base_k3 2.5607`（`-0.0166 nats`）**，相对单项之和（`-0.0168 nats`）达到 **`98.8%` 严格线性可加性**！
+2. **🔬 Track C — Blackwell `NVFP4` Quartet-II 严格配对质量门控（Hybrid `80% → 20%` FP8 实现 `0.00 pp` 零掉点！图 [`results/sprint6_nvfp4_blackwell_gate.png`](../results/sprint6_nvfp4_blackwell_gate.png)）**：
+   - `0.17B (28L/512H)` 严格配对分叉（前 200 步逐比特一致）实测：`100% Full NVFP4`（Block-16 `E2M1` + `E4M3` 微尺度 + `16×16` Hadamard + 无偏随机舍入反向，`46678..46708`）掉点 `-0.17 pp`（`23.93%` vs Hopper FP8 `24.10%`）；而 **`Hybrid 80% NVFP4 → 20% FP8`**（`46743..46744`）仅用最后 50 步原生 FP8 即追回 **`-0.0564 nats`** 并达成 **Official Puro-15 精确 `0.00 pp` 零掉点（`24.10% == 24.10%`，`GSM8K 2.81% > FP8 2.20%`）**！为真 RTX 5090 打开冲击 **`~8,600 H (-61.8%)`** 的三级路线图。
+3. **🧪 Track B — 真 Puro-2B Phase-3 CMA + 6-Ckpt `Frozen-Router` vs `Uniform` MoE Soup（6 份完整 Official Puro-15 JSON，图 [`results/sprint6_phase3_cma_frozen_soup.png`](../results/sprint6_phase3_cma_frozen_soup.png)）**：
+   - 从 Sprint #5 双冠军（`tail_55`, `unif_65`）在 Phase-2 Top-15% 尾部恒定 `LR=2e-5` 续训 210 步（`45884`/`45895`, `4.93 s/it`, `0 NaN`），并修复 `run_eval_puro15.sbatch` 生成评测漏传 soup 参数的隐患后全量重跑（`46015..46018`）：
+   - **2/2 稳定复现**：**冻结路由 6-Ckpt MoE Soup 两次全部严格击败均匀 Soup**（`tail_55`: `35.49%` vs `35.38%`, **`+0.11 pp`**；`unif_65`: `35.46%` vs `35.41%`, **`+0.05 pp`**），全部 6 路均稳压官方两阶段 Dense `100% (35.28%)`，并刷新项目最高 **`MATH-500 5.20%`** 与 **`MBPP-San 27.24%`**。
+4. **🚀 Track D — `Puro-Next True-2B`（`Shared+k2 + Engram L2,L14 + MTP-1`）多里程碑真 2B 缩放实证（`400.7 TFLOP/s/GPU`！图 [`results/sprint6_puronext_true2b_scaling.png`](../results/sprint6_puronext_true2b_scaling.png)）**：
+   - `8×H100 mbs=4` 实测 **`6.50 s/it` (`400.7 TFLOP/s/GPU`, `66.2 GB`, `46750`)**、`4×H100 mbs=4` **`12.96 s/it` (`400.6 TFLOP/s/GPU`, `69.8 GB`, `47217`)**，线性扩展零 NaN，已安全推进并保留 `iter_0002021`。
+   - 严格同 `5,000` 步调度全 27-shard 零方差验证 + Official Puro-15：
+     - `@1,000`（`47228`）：`P1 = 2.5692`（领先 Dense `-0.0333 nats`、领先 S4 `k=3` `-0.0169 nats`），`MC-4 = 3.11%`（Dense `1.48%` 的 `2.1×`），`Avg15 = 28.49% (+0.51 pp vs k=3)`；
+     - `@1,500`（`50013`）：`P1 = 2.4583, P2 = 2.4949, Avg15 = 29.57%, MC-4 = 3.89%`；
+     - `@2,000`（`50549`，仍处高学习率 `LR = 3.05e-3` 未退火）：**`P1 = 2.3793`（暴甩同调度 S4 `k=2 2.4162` 整整 `-0.0369 nats`!!）、`P2 = 2.4209 (-0.0358 nats)`、`Avg15 = 30.02% (+0.29 pp)`、`MC-4 = 5.67%`（`HumanEval 10.98%, MBPP 8.17%, MATH-500 1.20%`）——在未退火状态下已反超完全退火的官方 2B Dense @ 2k (`MC-4 = 5.01%`)！**
+
 ## 2026-12-06
 
 **21:15 Sprint #5 24 小时“50% 安全气囊”四线总攻圆满收官！（完整终版报告见 [`results/SPRINT5_50PCT_SAFETY_CUSHION_REPORT.md`](../results/SPRINT5_50PCT_SAFETY_CUSHION_REPORT.md)）**
