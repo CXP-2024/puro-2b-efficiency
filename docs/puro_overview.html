@@ -1373,6 +1373,56 @@
         </tbody>
       </table>
     </div>
+
+    <!-- Full 15-Benchmark Breakdown Table -->
+    <div class="plate" style="margin-top: 22px;">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">TABLE 2</span>真 Puro-2B 全部 15 项官方基准逐项实测明细（64,464 题，与原论文同款基准集）</div>
+      </div>
+      <table class="acad">
+        <thead>
+          <tr>
+            <th>基准任务（与 Puro-2B 论文对齐）</th>
+            <th>类别 / 指标</th>
+            <th class="num">Phase-1 Dense<br>(10.5B)</th>
+            <th class="num">Phase-1 MoE k=3<br>(10.5B, 4-in-1)</th>
+            <th class="num">两阶段 Dense<br>(100% P2)</th>
+            <th class="num">两阶段 MoE k=3<br>(仅 55% P2)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>MMLU</td><td>RK · acc</td><td class="num">25.73</td><td class="num">25.77</td><td class="num">27.13</td><td class="num">26.39</td></tr>
+          <tr><td>MMLU-Pro</td><td>RK · acc</td><td class="num">11.73</td><td class="num">11.27</td><td class="num">11.42</td><td class="num">11.22</td></tr>
+          <tr><td>ARC-Challenge</td><td>RK · acc_norm</td><td class="num">36.69</td><td class="num">37.37</td><td class="num">35.75</td><td class="num">37.80</td></tr>
+          <tr><td>ARC-Easy</td><td>RK · acc_norm</td><td class="num">65.78</td><td class="num">66.04</td><td class="num">63.01</td><td class="num">66.46</td></tr>
+          <tr><td>BoolQ</td><td>RK · acc</td><td class="num">57.92</td><td class="num">59.85</td><td class="num">48.53</td><td class="num">57.43</td></tr>
+          <tr><td>CommonsenseQA</td><td>RK · acc</td><td class="num">21.13</td><td class="num">20.15</td><td class="num">21.13</td><td class="num">20.47</td></tr>
+          <tr><td>HellaSwag</td><td>RK · acc_norm</td><td class="num">51.33</td><td class="num">51.74</td><td class="num">54.21</td><td class="num">53.00</td></tr>
+          <tr><td>PIQA</td><td>RK · acc_norm</td><td class="num">71.16</td><td class="num">72.09</td><td class="num">73.12</td><td class="num">72.25</td></tr>
+          <tr><td>SocialIQA</td><td>RK · acc_norm</td><td class="num">45.60</td><td class="num">44.83</td><td class="num">44.73</td><td class="num">46.16</td></tr>
+          <tr><td>WinoGrande</td><td>RK · acc</td><td class="num">56.51</td><td class="num">56.12</td><td class="num">58.41</td><td class="num">57.54</td></tr>
+          <tr><td>BBH (23 子任务)</td><td>RK · acc</td><td class="num">30.96</td><td class="num">31.54</td><td class="num">31.76</td><td class="num">31.06</td></tr>
+          <tr style="background: var(--paper);"><td><strong>RK-11 小计（推理与常识 11 项）</strong></td><td>均值 %</td><td class="num"><strong>43.14</strong></td><td class="num"><strong>43.34</strong></td><td class="num"><strong>42.65</strong></td><td class="num"><strong>43.62</strong></td></tr>
+          <tr><td>GSM8K</td><td>MC · 8-shot EM</td><td class="num">5.16</td><td class="num">3.71</td><td class="num">11.22</td><td class="num">8.19</td></tr>
+          <tr><td>MATH-500</td><td>MC · 4-shot EM</td><td class="num">3.00</td><td class="num">3.60</td><td class="num">6.60</td><td class="num">4.40</td></tr>
+          <tr><td>HumanEval</td><td>MC · pass@1</td><td class="num">11.59</td><td class="num">17.07</td><td class="num">16.46</td><td class="num">17.68</td></tr>
+          <tr><td>MBPP-Sanitized</td><td>MC · pass@1</td><td class="num">23.74</td><td class="num">25.29</td><td class="num">25.68</td><td class="num">24.51</td></tr>
+          <tr style="background: var(--paper);"><td><strong>MC-4 小计（数学与代码 4 项）</strong></td><td>均值 %</td><td class="num"><strong>10.87</strong></td><td class="num"><strong>12.42</strong></td><td class="num"><strong>14.99</strong></td><td class="num"><strong>13.70</strong></td></tr>
+          <tr class="highlight">
+            <td><strong>Official Puro-15 总均分</strong></td>
+            <td>15 项等权均值 %</td>
+            <td class="num"><strong>34.53%</strong></td>
+            <td class="num"><strong>35.10% (+0.56)</strong></td>
+            <td class="num"><strong>35.28%</strong></td>
+            <td class="num"><strong>35.64% (+0.36)</strong></td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="plate-caption">
+        <strong>明细解读：</strong> 页面前文所报 <code>35.10%</code>、<code>35.64%</code> 均为上述 <strong>15 项基准（共 64,464 题）逐项实测的等权均值</strong>，并非单项指标。
+        Phase-1 等 token 下 <code>MoE k=3 4-in-1</code> 在 10/15 项领先（HumanEval <code>+5.49 pp</code>）；两阶段下 <code>Tail-55%</code> 以少 45% 的 Phase-2 token 在 RK-11（<code>+0.96 pp</code>）与 HumanEval（<code>+1.22 pp</code>）明显占优，而多训近 2× Phase-2 数学语料的 Dense 100% 在 GSM8K/MATH-500 略高——这也印证了上方风险预案中按需放宽至 <code>Tail-70%</code> 以兼顾数学的必要性。
+      </div>
+    </div>
   </section>
 
   <footer>
