@@ -872,9 +872,9 @@
         <div class="kpi-sub">-52.9% (FP8) → -61.8% (Hybrid NVFP4)</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">真 2B 两阶段官方 15 基准</div>
+        <div class="kpi-label">真 2B 两阶段对照（~14–17B tok）</div>
         <div class="kpi-val">35.64%</div>
-        <div class="kpi-sub">仅 55% P2 算力 > 100% Dense (35.28%)</div>
+        <div class="kpi-sub">约 1% 规模代理 · 55% P2 &gt; Dense 35.28%</div>
       </div>
     </div>
 
@@ -996,8 +996,9 @@
       <div class="prov-col">
         <h4>本文对照基线从哪来？（34.54% / 35.28% / 2,177 ms）</h4>
         <p>
-          均由我们在同集群上用官方 <code>Puro-Megatron</code> 代码（对齐 <code>run_puro_2b.sh</code> 架构、FP8 与 MuonH）和吕凯风老师锁定的官方 <code>1.4006T</code> 数据集（<code>puro-historical-v1-20261202</code>）从零亲手复现，
-          双方统一采用对原版 Dense 更优的 <code>MUON_LR_MULT=3.5</code> 及同一套 <code>64,464</code> 题 Official Puro-15 评测。
+          均由我们在同集群上用官方 <code>Puro-Megatron</code> 代码（对齐 <code>run_puro_2b.sh</code> 架构、FP8 与 MuonH）和锁定数据集 <code>puro-historical-v1-20261202</code>（<code>1.4006T</code>）从零复现，
+          双方采用相同超参（对原版 Dense 更优的 <code>MUON_LR_MULT=3.5</code>）并在全部 15 项基准（<code>64,464</code> 题）上逐题实测。
+          <strong>规模说明：</strong> 受 H100 预算所限，真 2B Phase-1 对照为 <code>10.49B</code> tok（<code>34.54%</code>），两阶段对照总计约 <code>14B–17B</code> tok（<code>35.28%</code>，约为全量 <code>1.4T</code> 的 1%）；从该规模外推至 <code>1.4T</code> 的风险与应对预案见第 05 节。
         </p>
       </div>
     </div>
@@ -1290,6 +1291,38 @@
         </svg>
         <p>严格同前缀的 Quartet-II（E2M1 + H16 + 随机舍入反向）门控测试表明：全程 NVFP4 下降 <code>-0.17 pp</code>；末尾 20% 切回原生 FP8 仅 50 步即可恢复至 <strong>0.00 pp 零掉点</strong>。</p>
         <div class="diag-verdict">定位：列为 5090 首日验证项（Tier 3，~8,600 H）</div>
+      </div>
+    </div>
+
+    <!-- Extrapolation & Risk Mitigation Note (17B -> 1.4T) -->
+    <div class="plate" style="margin-top: 26px;">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">RISK &amp; SCOPE</span>规模外推边界说明与应对预案（真 2B ~17B 代理对照 → 全量 1.4T）</div>
+      </div>
+      <div class="provenance-strip" style="margin-top: 0; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));">
+        <div class="prov-col">
+          <h4>1. MoE 容量与高过训（TPP）验证</h4>
+          <p>
+            真 2B 代理对照仅训至 <code>~14–17B</code>（约 <code>7–12 TPP</code>，对 MoE 最不利的欠训区）已超过 Dense。
+            为检验高过训（目标 <code>700 TPP</code>）是否退化，我们专门将 <code>0.17B</code> 训至 <code>220 TPP</code>（<code>+1.45 pp</code>，8/8 基准全胜）、<code>0.6B</code> 训至 <code>83.5 TPP</code>，并做 4 尺度 Scaling Law 盲测真 2B（误差 <code>0.27%</code>）。
+            即便极端假设 <code>1.4T</code> 下 MoE 等损容量红利归零，仅单步硬件加速与数据课程仍可低于 <code>-30%</code>。
+          </p>
+        </div>
+        <div class="prov-col">
+          <h4>2. RegMix 全量重复度核对</h4>
+          <p>
+            代理实验若直接放大到全量 <code>439B</code> Phase 1，主要风险是小域过度重复导致过拟合。
+            我们已全量扫描全部 <code>26,164</code> 个真实 Phase-1 分片（<code>438.95B</code> tok）构建生产索引，核定全量真实重复倍数：
+            <code>EN 0.84× / ZH 0.87× / Math 1.19× / Code 2.44× / ArXiv 0.31×</code>，均显著低于 <code>4.0×</code> 零退化经验上限。
+          </p>
+        </div>
+        <div class="prov-col">
+          <h4>3. 主要外推风险：Tail-55% 动态回退</h4>
+          <p>
+            <strong>最需警惕的外推风险</strong>在于 <code>Phase-2 Tail-55%</code>：在短程（<code>~6B</code>）成立不保证放大至 <code>960B</code> 截断前 45% 毫无损失。
+            但 Tier 1 当前预估（<code>-49.6%</code>）距 <code>-30%</code> 目标留有 <strong>19.6 pp 预算弹性</strong>：正式 5090 训练在 Phase-1 结束与 Phase-2 中途设 15 基准监控点，若分数偏低可动态将 Phase-2 放宽至 <strong><code>Tail-70% ~ 75%</code></strong>，总算力仍省 <strong><code>-38% ~ -42%</code></strong>。
+          </p>
+        </div>
       </div>
     </div>
 
