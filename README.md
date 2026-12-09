@@ -2,7 +2,7 @@
 
 课程项目（LLMs from Scratch, Fall 2026 — Speedrun Track, Topic 1）。
 
-- **在线交互式项目导览（GitHub Pages）**：[https://changxunpan.com/puro-2b-efficiency/](https://changxunpan.com/puro-2b-efficiency/)（亦支持 [https://cxp-2024.github.io/puro-2b-efficiency/](https://cxp-2024.github.io/puro-2b-efficiency/) 自动跳转）
+- **在线交互式项目导览（GitHub Pages）**：[https://puro-2b-speedrun.github.io/puro-2b-efficiency/](https://puro-2b-speedrun.github.io/puro-2b-efficiency/)
 - **最新阶段报告（Sprint #7）**：[results/SPRINT7_REPORT.md](results/SPRINT7_REPORT.md)
 - **完整时间线日志**：[docs/PROGRESS.md](docs/PROGRESS.md)
 
