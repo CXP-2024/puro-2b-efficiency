@@ -2,6 +2,31 @@
 
 按日期倒序。每条写清：做了什么、结果是什么、还没验证什么。
 
+## 2026-12-09
+
+**13:35 Sprint #7 24 小时“真实跨机 RTX 5090 摸底、原创 `25%` 难词稀疏 MTP-1、零竞态融合 Triton `Block AttnRes v2.1` 与全注意 `Puro-Next True-2B` 扩展”四线收官！（完整终版报告见 [`results/SPRINT7_REPORT.md`](../results/SPRINT7_REPORT.md)，交互导览页见 [`docs/puro_overview.html`](puro_overview.html)）**
+
+全部实验 100% 锁定官方终版数据集 `puro-historical-v1-20261202`（`1.4006T`, `sha256: 0a6d2f6e...`），新增原创模块 [`fast_moe/subsampled_mtp.py`](../fast_moe/subsampled_mtp.py) 与 [`fast_moe/triton_attnres.py`](../fast_moe/triton_attnres.py)，导出全新纯净 `Puro-Megatron` 补丁（[`patches/fast_moe_puro_megatron.patch`](../patches/fast_moe_puro_megatron.patch)，`7 files, +504/-90`），归档全部 5 份系统矩阵 JSON、5 份 Official Puro-15（`64,464` 题）完整 JSON（[`results/eval_s7_puro15/`](../results/eval_s7_puro15/) + `62054`）及 4 张统一钴蓝学术风出版配图（[`results/sprint7_*.png`](../results/)），集群队列已彻底清零（全部续训检查点完好保留）：
+
+1. **🌐 Track 1 — 真实跨节点 `2N×2G` 多机摸底、拆穿单机 NVLink 假象、修通 `Engram PP>1` 与科学剪枝 SWA（作业 `62109`, `63866`, `64577`, `63202`，图 [`results/sprint7_crossnode_5090_truth.png`](../results/sprint7_crossnode_5090_truth.png)）**：
+   - **拆穿单机 NVLink 假象**：单机 NVLink（`45591`）上 `PP=2` 看似比 `PP=4` 快 `-5.5%`，但跨真实双物理节点（`2N×2G`, `62109`）实测 `PP=2 DP=2` 因每卡背双倍参数（`14L` vs `7L`）且通信掩盖微批砍半，在 `GBS=64` 下反慢 **`+22.4%`**（`2,663.6 ms` vs `2,182.9 ms`），放大到 `GBS=256`（`63866`）仍慢 **`+5.3%`**（`8,356.5 ms` vs `7,937.8 ms`）；反观 `PP=4` `k=2 5in1 ('8884')` 跨机直快 **`-9.5%`**（`1,970.1 ms` vs Dense `2,177.1 ms`，`31.13 GB < 32 GB`）。
+   - **修通 `Compact GPU Engram` 任意 `PP > 1`**（`pretrain_gpt.py` + `transformer_block.py`，零额外跨机 P2P 通信），在真实跨节点 `PP=4`（`63866`, `64577`）**4/4 零报错通过**。
+   - **科学剪枝 `3:1 SWA-1024 + GQA 16:4`**：严守“绝不接受真 2B 掉点”原则（小尺度零掉点，但真 2B 相对满血全注意 `k=3 4-in-1` 掉 `-0.44 pp` 且 H100 仅快 `~1.4%`）；因为**100% 满血全注意力 `k=3 4-in-1` 在重平衡 `PP=4 ('Et*7|t*8|t*8|t*5L')` 上已稳放 `29.82 GB < 32 GB`（`96×5090 DP=24` 约 `~26 GB`）**，正式锁死零掉点妥协的 **Tier 1 稳态预算 = `11,343` RTX 5090 卡时（`-49.6%`，超 `-30%` 红线 `+19.6 pp` 安全气囊）**！
+2. **🎯 Track 2 — 原创「`25%` 难词稀疏 MTP-1」（`Loss-Guided Mix`）：步时税砍半、解锁 `<32 GB` 5090 与因果 `6/6` 全胜！（作业 `62387..68565`, `64577`, `81769` vs `81770`，图 [`results/sprint7_subsampled_mtp_causal.png`](../results/sprint7_subsampled_mtp_causal.png)）**：
+   - 保留 1 层 MTP Transformer 的 100% 完整序列上下文，仅在最贵的 `151,936` 词表 LM Head 之前，利用已算完且严格 `detach` 的主 LM loss 精选 **`12.5%` 最高 loss 难词 + `12.5%` 随机有效词**（16 对齐）。
+   - **系统硬赢**：`0.6B` 将 MTP 步时税从 `+29.5%` 砍至 `+10.4%`（**`-64.7%`**，`9.98 s/it`, `387.5 TF/s/GPU`）并省 **`-13.6 GB` reserved 显存**（`70.38 → 56.79 GB`）；真实跨节点 True-2B `PP=4`（`64577`）上直砍 **`-612.8 ms/step`**（`3,622.3 → 3,009.5 ms`，**`-48.7%` MTP 税**），并将最坏 `DP=1` reserved 显存**从 `32.75 GB (OOM!)` 拉回 `31.15 GB (SAFE < 32 GB!)`**！
+   - **严格因果 Official Puro-15 认证（`64,464` 题，同 `0.6B` Untied `GQA 16:4`、同 `25%` 算力）**：**`25% Loss-Guided Mix` (`81769`, `iter 1,016`) 在 6/6 项指标上横扫 `25% Uniform Random` (`81770`, `iter 1,004`)**：**`Official Avg15 = 28.35% vs 28.04% (+0.31 pp)`**、**`MC-4 = 2.38% vs 1.52% (+0.86 pp / +56.6% rel!! GSM8K 1.90×, MATH-500 2.00×, MBPP 3.49×)`**、`Val P1 = 2.5974 vs 2.6019`、`Val P2 = 2.6299 vs 2.6343`！同步评测 `coarse_sh8k1`（`81771`, `9.64 s/it`, `44.99 GB`）拿下 `Avg15 = 28.22%`（`RK-11 37.86%` #1）。
+3. **⚡ Track 3 — 零溢出、零竞态 2-Pass 融合 Triton `Block AttnRes v2.1` & `0.6B Puro-Next` 完整官方评测（作业 `62375`, `65322`, `62054`, `64577`, `66969..66982`，图 [`results/sprint7_triton_attnres_and_puronext_additivity.png`](../results/sprint7_triton_attnres_and_puronext_additivity.png)）**：
+   - 先根治 v1 手动 `9×` 展开导致的寄存器溢出（`453.7 ms → 31.19 ms`, **`14.5×` 提速**，比 Eager `102.73 ms` 快 **`3.29×`**，每 8-mb 真 2B 步省 `572.3 ms`）；再定位并根治 `N > num_ctas` 下的多 warp 全局内存竞态（双 `tl.debug_barrier()` + 非复用 `(M, N)` `da_buf` + `record_stream` + `PURO_ATTNRES_MIN_BLK=4`），通过 NaN 投毒压力测试（`65322`: **`0 NaN`, `cos_fwd = 0.999999`, `min_cos_src = 0.999999`**）。
+   - 连续 **14 个实战训练切片**（`0.6B puronext_pp`, `iter 412`, `val@250 = 3.3044` 四路最低！）与跨机真 2B `PP=4`（`64577`）全部 **`0 NaN`**，且四合一 **`Puro-Next++` (`3,217.3 ms`) 竟然比单独跑全量 100% MTP-1 (`3,622.3 ms`) 还快 `-405 ms`**！
+   - 补齐 `0.6B Puro-Next @ 1,500` 完整 Official Puro-15（`62054`）：全 27-shard **`Val P1 = 2.4469`（`91.6%` 线性可加）**、**`Val P2 = 2.4870`（`104.2%` 超线性可加！）**、**刷新 `0.6B` 纪录 `MC-4 = 3.46%`**、**`Official Avg15 = 29.07% (+0.79 pp)`**。
+4. **🚀 Track 4 — 满血全注意力 `Puro-Next True-2B` 四里程碑缩放实证（`iter 2,648`, `404 TFLOP/s/GPU`! 作业 `61962..61973`, `81768`，图 [`results/sprint7_true2b_puronext_scaling.png`](../results/sprint7_true2b_puronext_scaling.png)）**：
+   - 将全注意 `Puro-Next True-2B`（`Shared+k2 + Engram + MTP-1`, `3.10B/1.45B`, 100% Full Attention）稳步推进至 `iter 2,648`（`5.56B` tokens, **尚未退火 `LR = 2.40e-3`**）：
+   - 组内全 27-shard 验证 `val@2500 = 2.3644` 暴甩同调度官方 2B Dense（`2.4122`, **`-0.0478 nats`**）与 S4 `k=3 4-in-1`（`2.3949`, **`-0.0305 nats`**）；
+   - **`81768` Official Puro-15 (`64,464` 题)** 拿下 **`Val P1 = 2.2989`、`Val P2 = 2.3449`、`RK-11 = 39.97%`、`MC-4 = 7.33%`（`HumanEval 11.59%`, `MBPP 13.62%`, `MATH-500 1.60%`）、`Official Avg15 = 31.26%`**——在未退火高学习率下已正面反超**完全退火**的官方 2B Dense @ 2k（`30.82%`, `MC-4 5.01%`）**`+0.44 pp` 总分与 `+46.3%` 相对 Math+Code**，且 `HumanEval 11.59%` 以一半 token 提前追平 5k 全退火 Dense！
+
+**唯一待 RTX 5090 开放动作（M5）**：执行 15 分钟 `sbatch scripts/bench_5090_preflight_v2.sbatch`，按 Tier 1（`-49.6%` 全注意零风险）→ Tier 2（`-52.9%` `25% Mix-MTP` `<32 GB`）→ Tier 3（`-61.8%` Blackwell Hybrid `80% NVFP4 → 20% FP8`）决策树直接发车 `1.4T` 正式训练。
+
 ## 2026-12-07
 
 **22:40 Sprint #6 24 小时“Puro-Next 前沿架构、Blackwell `NVFP4` 混合门控与 Phase-3 冻结路由 Soup”四线总攻圆满收官！（完整终版报告见 [`results/SPRINT6_PURONEXT_REPORT.md`](../results/SPRINT6_PURONEXT_REPORT.md)）**

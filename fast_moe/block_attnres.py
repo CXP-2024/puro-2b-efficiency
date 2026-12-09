@@ -122,7 +122,7 @@ class BlockAttnRes(nn.Module):
         self.hidden_size = hidden_size
         self.num_layers = num_layers
         self.num_blocks = max(2, min(num_blocks, num_layers))
-        self.block_size = max(1, math.ceil(num_layers / self.num_blocks))
+        self.block_size = max(int(os.environ.get('PURO_ATTNRES_MIN_BLK', '4')), math.ceil(num_layers / self.num_blocks))
         # Queries for layers 1..L-1 (indices 0..L-2) plus final readout (index L-1):
         # 100% of parameters participate in every forward pass (zero unused params for DDP)!
         # 1D parameters -> automatically routed to AdamW by TensorParallelMuon!
@@ -136,12 +136,21 @@ class BlockAttnRes(nn.Module):
         # large AdamW LR (5e-3), preventing the |w.K|~55 softmax collapse found in Sprint #6!
         self.use_sqrt_scale = os.environ.get("PURO_ATTNRES_SQRT_SCALE", "1") == "1"
         self.logit_scale = (hidden_size ** -0.5) if self.use_sqrt_scale else 1.0
+        self.use_triton = os.environ.get("PURO_ATTNRES_TRITON", "1") == "1"
 
     def aggregate(self, sources: list[torch.Tensor], query_idx: int) -> torch.Tensor:
         if len(sources) == 1:
             return sources[0]
         # query_idx is 1..L -> map cleanly to 0..L-1
         w = self.queries[query_idx - 1]
+        if (
+            self.use_triton
+            and sources[0].is_cuda
+            and 2 <= len(sources) <= 9
+            and self.hidden_size <= 4096
+        ):
+            from fast_moe.triton_attnres import _TritonBlockAttnResAggFn
+            return _TritonBlockAttnResAggFn.apply(w, 1e-6, self.logit_scale, *sources)
         return _BlockAttnResAggFn.apply(w, 1e-6, self.logit_scale, *sources)
 
     def should_close_block(self, l_no: int) -> bool:

@@ -166,7 +166,13 @@ if [[ $NO_SAVE != 1 ]]; then
   )
 fi
 
-exec python -m torch.distributed.run --nproc-per-node "$NGPU" --master-port "$MASTER_PORT" "$repo_root/pretrain_gpt.py" \
+exec python -m torch.distributed.run \
+  --nnodes "${NNODES:-1}" \
+  --node-rank "${NODE_RANK:-0}" \
+  --nproc-per-node "$NGPU" \
+  --master-addr "${MASTER_ADDR:-127.0.0.1}" \
+  --master-port "$MASTER_PORT" \
+  "$repo_root/pretrain_gpt.py" \
   "${model_args[@]}" \
   "${optimizer_args[@]}" \
   "${data_args[@]}" \

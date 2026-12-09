@@ -1,6 +1,6 @@
 # 计划
 
-最后更新：2026-12-07（Sprint #1–#6 全部 H100 攻坚与前沿突破圆满收官：Sprint #5 已锁死零风险 `-44% ~ -51%` 算力气囊 [`11,103–12,531 H`, `35.64%` 反杀两阶段 Dense `35.28%`, `PP=2 < 32 GB`]；Sprint #6 再进一步完成 `0.6B` 四项前沿技术 `4/4` 清扫 [`MTP-1 +0.85 pp`, `Shared+k2 +0.70 pp`, `Engram +0.49 pp`, `1/√D AttnRes +0.21 pp`] 与 **`98.8%` 严格线性可加性**、`Puro-Next True-2B` 真 2B `400.7 TFLOP/s/GPU` 暴甩前代 `-0.0369 nats` 且未退火即反超完全退火 Dense MC-4、True-2B `Frozen-Router Soup` 2/2 稳赢均匀 Soup、以及 Blackwell `Hybrid 80% NVFP4 → 20% FP8` 实现 **`0.00 pp` 精确零掉点**，打通 Tier-1 `-50.7%` → Tier-2 `-52.9%` → Tier-3 `-61.8%` 三级 5090 路线图！）
+最后更新：2026-12-09（Sprint #1–#7 全部 H100 攻坚、多机 RTX 5090 现实摸底与原创前沿突破圆满收官：Sprint #7 通过真实 `2N×2G` 跨机实测拆穿单机 NVLink `PP=2` 假象并果断剪枝掉点 `-0.44 pp` 的 SWA+GQA4，锁死 **100% 满血全注意 Tier-1 稳态预算 `11,343 H (-49.6%, +19.6 pp 安全气囊)`**；原创 **`25% Loss-Guided Mix-MTP-1`** 在 `0.6B` Official Puro-15 以 `6/6` 指标横扫同算力随机采样 [`Avg15 +0.31 pp, MC-4 +56.6% rel`]，在跨机真 2B `PP=4` 上砍掉 `-48.7%` 步时税并**将最坏 `DP=1` 显存拉回 `31.15 GB < 32 GB`**；手写零溢出零竞态融合 Triton `Block AttnRes v2.1` 提速 `3.29×` 且连续 14 切片 `0 NaN`；全注意 `Puro-Next True-2B @ 2,648` 未退火即以 **`31.26% / MC-4 7.33%`** 反超完全退火官方 Dense @ 2k `30.82%`！完整闭环见 [`results/SPRINT7_REPORT.md`](../results/SPRINT7_REPORT.md) 与 [`docs/puro_overview.html`](puro_overview.html)。）
 
 ## 1. 问题
 
@@ -127,5 +127,10 @@ MoE 的收益依赖“容量受限”这个前提，所以代理实验必须在�
   - **`0.6B` 四项前沿架构 `4/4` 清扫 + `98.8%` 可加性**：`MTP-1 (+0.85 pp, 0% 推理成本)`、`Shared+k2 (+0.70 pp)`、`Compact GPU Engram (+0.49 pp, +3.6% 步时)`、`1/√D Block AttnRes (+0.21 pp)` 全胜对照；双重根治 `Block AttnRes × MuonH` 的 `+27.2 GB` 显存与 `|w·K|=55` 坍塌后因 `+22.4%` 步时果断剪枝；三冠王叠加实测 `98.8%` 严格线性可加。
   - **`Puro-Next True-2B`（`Shared+k2 + Engram + MTP-1`）**：实测 `400.7 TFLOP/s/GPU`（`8×H100 6.50 s/it` / `4×H100 12.96 s/it`），`iter 2,000` 未退火状态下甩开同调度 S4 `k=2` `-0.0369 nats` 且 `MC-4 5.67%` 已反超完全退火官方 2B Dense (`5.01%`)。
   - **Blackwell `NVFP4` Quartet-II 配对门控**：`Hybrid 80% NVFP4 → 20% FP8` 实现 **`0.00 pp` 精确零掉点（`24.10% == 24.10%`）**；True-2B `Frozen-Router 6-Ckpt MoE Soup` **2/2** 严格击败均匀 Soup（`+0.11 pp / +0.05 pp`），三级 5090 路线图覆盖 **`-50.7% → -52.9% → -61.8%`（`11,103 → ~8,600 H`）**。
-- [ ] M5：RTX 5090 开放后 15 分钟执行 `sbatch scripts/bench_5090_preflight.sbatch`，按 Tier-1/2/3 决策树锁定最终 5090 换算并启动 `1.4T` 正式训练
+- [x] M4h（Sprint #7 真实跨机 RTX 5090 摸底、原创 `25%` 难词稀疏 MTP-1、零竞态 Triton AttnRes v2.1 与全注意真 2B 扩展，2026-12-09，见 [results/SPRINT7_REPORT.md](../results/SPRINT7_REPORT.md)）：
+  - **跨节点多机现实摸底 + SWA 剪枝**：真实 `2N×2G` 实测证伪单机 NVLink `PP=2` 假象（`PP=2` 在 `GBS=64/256` 反慢 `+22.4% / +5.3%`）；修通 `Engram PP>1`（`4/4 OK`）；果断剪枝真 2B 掉点 `-0.44 pp` 的 `3:1 SWA + GQA4`，以满血全注意 `4-in-1` + `PP=4 ('7885', 29.82 GB < 32 GB)` 锁死零掉点 **Tier-1 预算 `11,343 H (-49.6%)`**。
+  - **原创 `25% Loss-Guided Mix-MTP-1`（[`fast_moe/subsampled_mtp.py`](../fast_moe/subsampled_mtp.py)）**：`0.6B` 砍 `-64.7%` MTP 步时税与 `-13.6 GB` 显存，Official Puro-15 以 **`6/6` 指标横扫同算力 `25%` 随机采样（`Avg15 +0.31 pp`, `MC-4 +56.6% rel`）**；跨机真 2B `PP=4`（`64577`）砍 `-613 ms/step (-48.7%` 税）并将最坏 `DP=1` reserved 显存从 `32.75 GB (OOM)` 拉回 **`31.15 GB < 32 GB`**！
+  - **零溢出零竞态融合 Triton `Block AttnRes v2.1`（[`fast_moe/triton_attnres.py`](../fast_moe/triton_attnres.py)）**：相对 Eager 提速 **`3.29×`**（`31.19 ms` vs `102.73 ms`），NaN 投毒压力测试 `cos=0.999999` 零 NaN，14 个连续实战训练切片与跨机 `Puro-Next++`（`3,217 ms < 全量 MTP 3,622 ms`）均 `0 NaN`。
+  - **全注意 `Puro-Next True-2B @ 2,648`（`81768`）+ `0.6B Puro-Next @ 1,500`（`62054`）**：`0.6B` 确认 `91.6% / 104.2%` 可加性与 `MC-4 3.46%` 纪录；全注意真 2B 未退火状态下已达 **`Official Avg15 = 31.26% / MC-4 = 7.33%`**，提前反超完全退火官方 Dense @ 2k（`30.82% / 5.01%`）。
+- [ ] M5：RTX 5090 开放后 15 分钟执行 `sbatch scripts/bench_5090_preflight_v2.sbatch`，按 Tier-1（`-49.6%` 全注意零风险）→ Tier-2（`-52.9%` `25% Mix-MTP` `<32 GB`）→ Tier-3（`-61.8%` Blackwell Hybrid `80% NVFP4 → 20% FP8`）决策树锁定最终 5090 换算并启动 `1.4T` 正式训练
 - [ ] M6：final presentation 与 report

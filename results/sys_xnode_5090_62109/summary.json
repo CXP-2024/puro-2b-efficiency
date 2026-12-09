@@ -1,0 +1,26 @@
+{
+  "01_xnode_pp4_dense_9991": {
+    "iter_ms": 2160.6,
+    "vs_xnode_dense_pp4_pct": 0.0
+  },
+  "02_xnode_pp2_dense_1414": {
+    "iter_ms": 2365.6,
+    "vs_xnode_dense_pp4_pct": 9.49
+  },
+  "03_xnode_pp4_k3_5in1_7885": {
+    "iter_ms": 2182.9,
+    "vs_xnode_dense_pp4_pct": 1.03
+  },
+  "04_xnode_pp2_k3_5in1_1414": {
+    "iter_ms": 2663.6,
+    "vs_xnode_dense_pp4_pct": 23.28
+  },
+  "05_xnode_pp2_lean_pn_1414": {
+    "iter_ms": 2890.8,
+    "vs_xnode_dense_pp4_pct": 33.8
+  },
+  "06_xnode_pp2_sh8k1_1414": {
+    "iter_ms": 2908.8,
+    "vs_xnode_dense_pp4_pct": 34.63
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "01_pp4_dense_9991": {
+    "iter_ms": 2038.2,
+    "vs_dense_pct": 0.0,
+    "max_alloc_gb": 30.49,
+    "max_reserved_gb": 31.46,
+    "per_rank_alloc_gb": {
+      "0": 30.49,
+      "1": 20.76,
+      "2": 16.23,
+      "3": 9.63
+    },
+    "per_rank_rsrv_gb": {
+      "0": 31.46,
+      "1": 21.21,
+      "2": 16.54,
+      "3": 11.35
+    }
+  },
+  "02_pp2_s5_k3_5in1": {
+    "iter_ms": 2021.0,
+    "vs_dense_pct": -0.84,
+    "max_alloc_gb": 30.7,
+    "max_reserved_gb": 31.91,
+    "per_rank_alloc_gb": {
+      "0": 30.7,
+      "1": 25.86
+    },
+    "per_rank_rsrv_gb": {
+      "0": 31.91,
+      "1": 28.47
+    }
+  },
+  "03_pp2_lean_puronext": {
+    "iter_ms": 2232.1,
+    "vs_dense_pct": 9.52,
+    "max_alloc_gb": 30.5,
+    "max_reserved_gb": 31.78,
+    "per_rank_alloc_gb": {
+      "0": 30.5,
+      "1": 26.28
+    },
+    "per_rank_rsrv_gb": {
+      "0": 31.78,
+      "1": 30.45
+    }
+  },
+  "04_pp4_lean_puronext": {
+    "iter_ms": 2238.1,
+    "vs_dense_pct": 9.81,
+    "max_alloc_gb": 29.36,
+    "max_reserved_gb": 31.15,
+    "per_rank_alloc_gb": {
+      "0": 29.36,
+      "1": 23.1,
+      "2": 17.79,
+      "3": 16.86
+    },
+    "per_rank_rsrv_gb": {
+      "0": 31.15,
+      "1": 26.03,
+      "2": 20.83,
+      "3": 19.92
+    }
+  },
+  "05_pp2_lean_pn_trit_atnr": {
+    "iter_ms": 2473.8,
+    "vs_dense_pct": 21.37,
+    "max_alloc_gb": 31.52,
+    "max_reserved_gb": 32.84,
+    "per_rank_alloc_gb": {
+      "0": 31.52,
+      "1": 26.72
+    },
+    "per_rank_rsrv_gb": {
+      "0": 32.84,
+      "1": 30.89
+    }
+  },
+  "06_pp2_pn_mtp100_16_12": {
+    "status": "FAILED",
+    "max_alloc_gb": 0.0,
+    "max_reserved_gb": 0.0
+  },
+  "07_pp2_pn_submtp25_16_12": {
+    "status": "FAILED",
+    "max_alloc_gb": 0.0,
+    "max_reserved_gb": 0.0
+  },
+  "08_pp4_pn_submtp25_8884": {
+    "status": "FAILED",
+    "max_alloc_gb": 0.0,
+    "max_reserved_gb": 0.0
+  },
+  "09_pp2_coarse_sh8k1_v3": {
+    "iter_ms": 2224.6,
+    "vs_dense_pct": 9.15,
+    "max_alloc_gb": 28.75,
+    "max_reserved_gb": 30.12,
+    "per_rank_alloc_gb": {
+      "0": 28.75,
+      "1": 25.39
+    },
+    "per_rank_rsrv_gb": {
+      "0": 30.12,
+      "1": 29.56
+    }
+  },
+  "10_pp2_coarse_sh8k1_v4fp8": {
+    "iter_ms": 2319.9,
+    "vs_dense_pct": 13.83,
+    "max_alloc_gb": 30.38,
+    "max_reserved_gb": 32.25,
+    "per_rank_alloc_gb": {
+      "0": 30.38,
+      "1": 27.05
+    },
+    "per_rank_rsrv_gb": {
+      "0": 32.25,
+      "1": 30.57
+    }
+  },
+  "11_pp2_puronext_pp_16_12": {
+    "status": "FAILED",
+    "max_alloc_gb": 0.0,
+    "max_reserved_gb": 0.0
+  }
+}

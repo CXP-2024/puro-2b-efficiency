@@ -1,0 +1,46 @@
+{
+  "01_pp4_lean_pn_trit_atnr": {
+    "iter_ms": 2655.6,
+    "max_alloc_gb": 30.32,
+    "max_reserved_gb": 32.14,
+    "per_rank_alloc_gb": {
+      "0": 30.32,
+      "1": 23.89,
+      "2": 18.33,
+      "3": 17.02
+    }
+  },
+  "02_pp4_pn_mtp100_8884m": {
+    "iter_ms": 3622.3,
+    "max_alloc_gb": 29.36,
+    "max_reserved_gb": 32.75,
+    "per_rank_alloc_gb": {
+      "0": 29.36,
+      "1": 23.1,
+      "2": 17.79,
+      "3": 25.23
+    }
+  },
+  "03_pp4_pn_submtp25_8884m": {
+    "iter_ms": 3009.5,
+    "max_alloc_gb": 29.36,
+    "max_reserved_gb": 31.15,
+    "per_rank_alloc_gb": {
+      "0": 29.36,
+      "1": 23.1,
+      "2": 17.79,
+      "3": 23.52
+    }
+  },
+  "04_pp4_puronext_pp_8884m": {
+    "iter_ms": 3217.3,
+    "max_alloc_gb": 30.32,
+    "max_reserved_gb": 32.14,
+    "per_rank_alloc_gb": {
+      "0": 30.32,
+      "1": 23.89,
+      "2": 18.33,
+      "3": 23.68
+    }
+  }
+}

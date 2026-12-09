@@ -1,0 +1,2445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Puro-2B 算力提效研究导览 — 用一半算力超越原版 2B 预训练</title>
+<style>
+  :root {
+    --paper: #FAF9F5;
+    --paper-alt: #F3F1EA;
+    --surface: #FFFFFF;
+    --ink: #18181B;
+    --ink-soft: #3F3F46;
+    --muted: #6B6860;
+    --rule: #E4E1D8;
+    --rule-strong: #CCC7BA;
+    /* Unified Academic Cobalt + Neutral Stone + Alert-Only Rust */
+    --accent: #1D4ED8;
+    --accent-deep: #1E3A8A;
+    --accent-mid: #3B82F6;
+    --accent-soft: #EFF6FF;
+    --accent-border: #BFDBFE;
+    --alert: #B91C1C;
+    --alert-soft: #FEF2F2;
+    --slate: #475569;
+    --slate-mid: #64748B;
+    --slate-light: #94A3B8;
+    --slate-soft: #F1F5F9;
+    --serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", Georgia, "Times New Roman", serif;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  /* Subtle top reading bar */
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0; height: 2px; width: 0%;
+    background: var(--accent);
+    z-index: 100;
+    transition: width 0.08s linear;
+  }
+
+  /* Minimal editorial top navigation */
+  header.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 90;
+    background: rgba(250, 248, 244, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .topbar-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 12px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .brand {
+    font-family: var(--serif);
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    background: var(--accent-soft);
+    padding: 1px 7px;
+    border-radius: 2px;
+    letter-spacing: 0.04em;
+  }
+  nav.sections {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  nav.sections a {
+    font-size: 12.5px;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 0.02em;
+    transition: color 0.15s;
+  }
+  nav.sections a:hover, nav.sections a.active {
+    color: var(--accent);
+  }
+
+  main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 28px 96px;
+  }
+
+  /* Hero section — editorial monograph opening */
+  .hero {
+    padding: 58px 0 42px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+  h1.title {
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.2vw, 44px);
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    max-width: 840px;
+    color: var(--ink);
+    margin-bottom: 18px;
+  }
+  .subtitle {
+    font-size: 16.5px;
+    line-height: 1.68;
+    color: var(--ink-soft);
+    max-width: 760px;
+    margin-bottom: 34px;
+  }
+  .subtitle strong {
+    color: var(--ink);
+    font-weight: 600;
+    background: linear-gradient(transparent 62%, rgba(29, 78, 216, 0.12) 62%);
+  }
+
+  /* Editorial KPI strip — crisp hairline dividers, no card clutter */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--rule);
+    padding: 20px 0;
+    gap: 24px;
+  }
+  .kpi {
+    border-right: 1px solid var(--rule);
+    padding-right: 18px;
+  }
+  .kpi:last-child { border-right: none; padding-right: 0; }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+    margin-bottom: 6px;
+  }
+  .kpi-val {
+    font-family: var(--serif);
+    font-size: 32px;
+    line-height: 1.1;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .kpi-val.crimson { color: var(--accent); }
+  .kpi-val.teal { color: var(--slate); }
+  .kpi-sub {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  /* Sections */
+  section.chapter {
+    padding: 58px 0 48px;
+    border-bottom: 1px solid var(--rule);
+  }
+  section.chapter:last-of-type { border-bottom: none; }
+
+  .sec-head {
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    gap: 16px;
+    align-items: baseline;
+    margin-bottom: 24px;
+  }
+  .sec-num {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    padding-top: 4px;
+  }
+  .sec-title {
+    font-family: var(--serif);
+    font-size: 26px;
+    line-height: 1.3;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .sec-lead {
+    margin-top: 10px;
+    font-size: 15.5px;
+    color: var(--ink-soft);
+    max-width: 780px;
+  }
+
+  /* Editorial 2-column body + margin note layout */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1.15fr 0.85fr;
+    gap: 32px;
+    align-items: start;
+  }
+  .grid-equal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+    align-items: stretch;
+  }
+
+  /* Figure container — Distill.pub style crisp framed plate */
+  .plate {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 22px 24px 18px;
+    margin-top: 18px;
+  }
+  .plate-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .plate-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.01em;
+  }
+  .plate-title .fig-id {
+    font-family: var(--mono);
+    color: var(--accent);
+    margin-right: 8px;
+    font-size: 12px;
+  }
+  .plate-caption {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--paper-alt);
+    font-size: 12.5px;
+    line-height: 1.62;
+    color: var(--muted);
+  }
+  .plate-caption strong { color: var(--ink-soft); }
+
+  /* Segmented control — tactile minimal editorial switches */
+  .seg {
+    display: inline-flex;
+    background: var(--paper-alt);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .seg button {
+    font-family: var(--sans);
+    font-size: 12px;
+    padding: 5px 11px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+    font-weight: 500;
+  }
+  .seg button:hover { color: var(--ink); }
+  .seg button.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: 0 1px 2px rgba(24, 24, 27, 0.08);
+    font-weight: 600;
+  }
+
+  /* Insight callout (left border rule, no heavy box) */
+  .insight {
+    border-left: 3px solid var(--accent);
+    padding: 4px 0 4px 16px;
+    margin: 18px 0;
+  }
+  .insight-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--accent);
+    margin-bottom: 4px;
+  }
+  .insight p {
+    font-size: 14px;
+    color: var(--ink-soft);
+    line-height: 1.68;
+  }
+  .insight p strong { color: var(--ink); }
+
+  .insight.teal { border-left-color: var(--slate); }
+  .insight.teal .insight-label { color: var(--slate); }
+
+  /* Compact bullet facts */
+  .fact-list {
+    list-style: none;
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .fact-list li {
+    font-size: 14px;
+    color: var(--ink-soft);
+    padding-left: 16px;
+    position: relative;
+  }
+  .fact-list li::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 10px;
+    width: 6px; height: 1.5px;
+    background: var(--accent);
+  }
+  .fact-list li strong { color: var(--ink); }
+
+  /* Three-pillar summary map */
+  .pillar-map {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    border-radius: 3px;
+    margin-top: 24px;
+    overflow: hidden;
+  }
+  .pillar-col {
+    padding: 22px 22px 20px;
+    border-right: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .pillar-col:last-child { border-right: none; }
+  .pillar-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+  .pillar-col h3 {
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.35;
+    margin-bottom: 10px;
+    color: var(--ink);
+  }
+  .pillar-col p {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.65;
+    margin-bottom: 14px;
+  }
+  .pillar-metric {
+    padding-top: 12px;
+    border-top: 1px dashed var(--rule);
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Interactive Token Demo for 25% Hard-Token MTP */
+  .token-stream {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 14px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+  .tok {
+    padding: 3px 7px;
+    border-radius: 2px;
+    border: 1px solid transparent;
+    transition: all 0.22s ease;
+    cursor: default;
+    position: relative;
+  }
+  .tok.easy {
+    color: var(--muted);
+    background: rgba(148, 163, 184, 0.10);
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+  .tok.hard {
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-color: rgba(29, 78, 216, 0.42);
+    font-weight: 600;
+  }
+  .tok.rand {
+    color: var(--slate);
+    background: #F1F5F9;
+    border-color: #94A3B8;
+    font-weight: 600;
+  }
+  .tok.dimmed {
+    opacity: 0.34;
+    background: transparent;
+    border-color: transparent;
+  }
+  .tok.all-on {
+    color: var(--slate);
+    background: #F1F5F9;
+    border-color: #CBD5E1;
+  }
+
+  /* Diagnostic strip for Negative Results */
+  .diag-card {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-top: 2px solid var(--ink);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .diag-tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .diag-card h4 {
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.35;
+    color: var(--ink);
+  }
+  .diag-card p {
+    font-size: 13px;
+    color: var(--ink-soft);
+    line-height: 1.62;
+  }
+  .diag-verdict {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--paper-alt);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--accent);
+  }
+
+  /* Clean academic table */
+  table.acad {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-top: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  table.acad th {
+    text-align: left;
+    font-weight: 600;
+    color: var(--muted);
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+    padding: 8px 10px;
+    border-top: 1.5px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+  }
+  table.acad td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink-soft);
+  }
+  table.acad tr.highlight td {
+    background: var(--accent-soft);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  table.acad td.num, table.acad th.num {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 12.5px;
+  }
+
+  /* Curriculum range slider */
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .slider-row label {
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .curr-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .curr-pills button {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 4px 10px;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    color: var(--ink-soft);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .curr-pills button:hover { border-color: var(--ink-soft); }
+  .curr-pills button.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  /* Interactive Architecture Inspector — pixel-locked heights (zero layout shift) */
+  .arch-grid {
+    display: grid;
+    grid-template-columns: 1.28fr 0.72fr;
+    gap: 22px;
+    align-items: stretch;
+  }
+  .arch-svg-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .arch-svg-wrap svg {
+    max-height: 476px;
+    width: 100%;
+    height: auto;
+  }
+  .arch-node {
+    cursor: pointer;
+    transition: opacity 0.16s ease;
+  }
+  .arch-node:hover rect.node-box {
+    filter: drop-shadow(0 2px 6px rgba(24, 24, 27, 0.10));
+  }
+  .inspector-card {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    height: 476px;
+    overflow: hidden;
+  }
+  #archInspector {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .insp-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 14px;
+    flex-shrink: 0;
+  }
+  .insp-tabs button {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 6px;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.14s;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .insp-tabs button:hover { color: var(--ink); border-color: var(--ink-soft); }
+  .insp-tabs button.active {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+    font-weight: 600;
+  }
+  .insp-badge {
+    display: inline-block;
+    align-self: flex-start;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 2px;
+    letter-spacing: 0.04em;
+    margin-bottom: 8px;
+  }
+  .insp-badge.core { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(180,35,24,0.3); }
+  .insp-badge.trim { background: var(--slate-soft); color: var(--accent); border: 1px solid rgba(15,118,110,0.3); }
+  .insp-badge.keep { background: #F1F5F9; color: var(--slate); border: 1px solid #CBD5E1; }
+  .insp-title {
+    font-family: var(--serif);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 4px;
+    line-height: 1.32;
+  }
+  .insp-meta {
+    font-family: var(--mono);
+    font-size: 10.8px;
+    color: var(--muted);
+    margin-bottom: 11px;
+  }
+  .insp-diff {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-bottom: 11px;
+  }
+  .insp-row {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: 8px 10px;
+    font-size: 12.2px;
+    line-height: 1.52;
+    color: var(--ink-soft);
+  }
+  .insp-row .lbl {
+    display: block;
+    font-family: var(--mono);
+    font-size: 9.8px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .insp-row.after {
+    border-left: 3px solid var(--accent);
+  }
+  .insp-row.after.trim {
+    border-left-color: var(--accent);
+  }
+  .insp-row.after.keep {
+    border-left-color: var(--slate);
+  }
+  .insp-why {
+    font-size: 12.4px;
+    color: var(--ink-soft);
+    line-height: 1.58;
+    margin-bottom: 8px;
+  }
+  .insp-why strong { color: var(--ink); }
+  .insp-link {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px dashed var(--rule);
+    font-family: var(--mono);
+    font-size: 11.2px;
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .insp-link:hover { text-decoration: underline; }
+  .layer-strip-box {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+  .layer-strip-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .layer-strip-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .layer-strip-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 11px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+  .layer-strip-meta .mono-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 1px 8px;
+    border-radius: 2px;
+  }
+  .layer-strip-meta .mono-pill.warn {
+    color: var(--alert);
+    background: var(--alert-soft);
+    border-color: rgba(185,28,28,0.28);
+  }
+  .legend-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 1.5px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+  #wfCaption, #currCaption {
+    min-height: 48px;
+  }
+  .provenance-strip {
+    margin-top: 18px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    background: var(--paper-alt);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 16px 20px;
+  }
+  .prov-col h4 {
+    font-family: var(--serif);
+    font-size: 14.5px;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .prov-col p {
+    font-size: 12.8px;
+    color: var(--ink-soft);
+    line-height: 1.62;
+  }
+  .prov-col code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    padding: 0 4px;
+    border-radius: 2px;
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--rule);
+    padding: 28px 0 12px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  svg { display: block; width: 100%; height: auto; }
+  .svg-label { font-family: var(--sans); }
+  .svg-mono { font-family: var(--mono); }
+
+  @media (max-width: 860px) {
+    .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+    .kpi { border-right: none; border-bottom: 1px solid var(--rule); padding-bottom: 14px; }
+    .grid-2, .grid-equal, .grid-3, .pillar-map, .arch-grid, .provenance-strip { grid-template-columns: 1fr; }
+    .inspector-card { height: auto; min-height: 360px; }
+    .pillar-col { border-right: none; border-bottom: 1px solid var(--rule); }
+    .sec-head { grid-template-columns: 1fr; gap: 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="progress-bar" id="progressBar"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span>Puro-2B 算力提效研究导览</span>
+      <span class="brand-tag">SPEEDRUN · TOPIC 1</span>
+    </div>
+    <nav class="sections">
+      <a href="#overview">总览</a>
+      <a href="#architecture">原版架构与改动</a>
+      <a href="#pillar1">支柱一 · MoE</a>
+      <a href="#pillar2">支柱二 · 数据</a>
+      <a href="#pillar3">支柱三 · 前沿</a>
+      <a href="#systems">5090 多机</a>
+      <a href="#diagnostics">失败排雷</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- HERO -->
+  <section class="hero" id="overview">
+    <div class="kicker">Tsinghua IIIS · LLMs from Scratch (Fall 2026) · Research Synthesis</div>
+    <h1 class="title">用一半算力超越原版 Puro-2B：<br>从架构、数据课程到 32 GB 显卡协同的三步拆解</h1>
+    <p class="subtitle">
+      原始 Puro-2B 在 RTX 5090 上消耗了 22,514 GPU 小时，在 15 项基准上取得 57.81 均分。
+      我们的核心判断很直接：<strong>它把算力过度浪费在 700 token/参数的稠密 FFN、失衡的早期配比与冗余的低质前缀上</strong>。
+      下面只讲真正起决定性作用的 <strong>3 项核心改进</strong>，每一项都配有可交互的实测图解。
+    </p>
+
+    <div class="kpi-strip">
+      <div class="kpi">
+        <div class="kpi-label">课程目标（省 ≥30% 算力）</div>
+        <div class="kpi-val">≤ 15,760 H</div>
+        <div class="kpi-sub">基线 22,514 RTX 5090 GPU-h</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">稳态实证方案（Tier 1）</div>
+        <div class="kpi-val crimson">11,343 H</div>
+        <div class="kpi-sub">实省 -49.6% · 全注意无损反超 +0.36 pp</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">前沿升级上限（Tier 2 / 3）</div>
+        <div class="kpi-val teal">~8.6k–10.6k</div>
+        <div class="kpi-sub">-52.9% (FP8) → -61.8% (Hybrid NVFP4)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">真 2B 两阶段官方 15 基准</div>
+        <div class="kpi-val">35.64%</div>
+        <div class="kpi-sub">仅 55% P2 算力 > 100% Dense (35.28%)</div>
+      </div>
+    </div>
+
+    <!-- 3-pillar executive map -->
+    <div class="pillar-map">
+      <div class="pillar-col">
+        <div>
+          <div class="pillar-num">PILLAR 01 · MODEL &amp; OPTIMIZER</div>
+          <h3>MuonH 兼容的单核融合 MoE</h3>
+          <p>把占 54% FLOPs 的稠密 MLP 换成细粒度稀疏专家；解决原版 MoE 反而更慢 1.8× 的系统墙，并补齐 MuonH 优化器对 3D 专家的球面约束与路由方差恢复。</p>
+        </div>
+        <div class="pillar-metric">贡献 ≈ -25% ~ -30% 算力 · 真 2B +0.56 pp</div>
+      </div>
+      <div class="pillar-col">
+        <div>
+          <div class="pillar-num">PILLAR 02 · DATA &amp; CURRICULUM</div>
+          <h3>RegMix 配比 + 尾部 55% 截断</h3>
+          <p>严格零外部数据：Phase 1 将被饿着 3 倍的 Math/Code 提升至 30.9%；Phase 2 直接裁掉前 45% 低质前缀，只训高密度后 55% 尾部 + 冻结路由 Soup。</p>
+        </div>
+        <div class="pillar-metric">正交再省 ≈ -25% ~ -30% · 少 45% P2 反杀</div>
+      </div>
+      <div class="pillar-col">
+        <div>
+          <div class="pillar-num">PILLAR 03 · FRONTIER &amp; 5090 CO-DESIGN</div>
+          <h3>零推理成本提质 + 5090 多机排雷</h3>
+          <p>叠加 Shared+k2、GPU Engram 与原创「25% 难词稀疏 MTP-1」（步时税砍半）；并用真实跨节点测试抓出 PP=2 多机陷阱，锁死 &lt;32 GB PP=4 方案。</p>
+        </div>
+        <div class="pillar-metric">继续拔高至 -53% ~ -62% · 零 5090 OOM</div>
+      </div>
+    </div>
+
+    <!-- FIGURE 1: Interactive Compute Waterfall -->
+    <div class="plate">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">FIG 1</span>算力从 22,514 卡时一路压到 11,343（乃至 8,600）卡时的逐级拆解</div>
+        <div class="seg" id="tierToggle">
+          <button class="active" data-tier="tier1">Tier 1 稳态兜底 (-49.6%)</button>
+          <button data-tier="tier2">Tier 2 Puro-Next (-52.9%)</button>
+          <button data-tier="tier3">Tier 3 Blackwell NVFP4 (-61.8%)</button>
+        </div>
+      </div>
+      <svg id="figWaterfall" viewBox="0 0 980 315"></svg>
+      <div class="plate-caption" id="wfCaption">
+        <strong>图注：</strong> 虚线标出课程要求红线（<code>15,760 H = -30%</code>）。即便只使用 100% H100 真 2B 双阶段已验证的 <strong>Tier 1</strong>（单核 MoE + Phase-1 RegMix + Phase-2 Tail-Kept 55%），总算力已降至 <code>11,343 H</code>（全程保留原版全注意力，零掉点妥协），比红线多留出 <strong>+19.6 个百分点的安全气囊</strong>。
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE OVERVIEW: ORIGINAL PURO-2B & LAYER-BY-LAYER SURGERY MAP -->
+  <section class="chapter" id="architecture">
+    <div class="sec-head">
+      <div class="sec-num">00 / 全貌</div>
+      <div>
+        <h2 class="sec-title">先看全貌：原版 Puro-2B 长什么样？我们到底改了哪些层？</h2>
+        <p class="sec-lead">
+          在深入单点技术之前，先把整张网络摊开拍一张“X 光”。原版 Puro-2B 是一个标准的 <strong>28 层、隐藏维 2048、152k 词表的纯解码器（Decoder-Only）稠密 Transformer</strong>（2.0B 参数、Blockwise FP8 + MuonH、两阶段 1.40T 数据、4 卡流水线并行 <code>PP=4</code>）。
+          下面这张交互图精确标出了<strong>我们改了哪些组件、哪些层保持原样、以及为什么刻意不动</strong>——点击左侧任意模块即可查看前后对比。
+        </p>
+      </div>
+    </div>
+
+    <div class="plate">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">FIG 2</span>原始 Puro-2B 完整网络架构与逐层改造手术图（点击模块查看详情）</div>
+        <div class="seg" id="archModeToggle">
+          <button data-arch="orig">原始 Puro-2B 架构</button>
+          <button class="active" data-arch="diff">改动手术图 (Diff 视图)</button>
+        </div>
+      </div>
+
+      <div class="arch-grid">
+        <div class="arch-svg-wrap">
+          <svg id="figArchBlueprint" viewBox="0 0 600 468"></svg>
+        </div>
+
+        <div class="inspector-card">
+          <div class="insp-tabs" id="inspTabs">
+            <button data-comp="emb">Embedding</button>
+            <button data-comp="attn">Attention</button>
+            <button class="active" data-comp="mlp">MLP (核心)</button>
+            <button data-comp="lm">LM Head</button>
+            <button data-comp="pp">28层 / PP=4</button>
+            <button data-comp="data">数据与 Loss</button>
+          </div>
+          <div id="archInspector"></div>
+        </div>
+      </div>
+
+      <div class="layer-strip-box">
+        <div class="layer-strip-head">
+          <span class="layer-strip-title">28 层跨 4 张 RTX 5090 流水线切分（L0 ~ L27）</span>
+          <div class="layer-strip-meta">
+            <span id="layerStripLegend"></span>
+            <span class="mono-pill" id="layerStripTag">7 | 8 | 8 | 5 (&lt;32 GB)</span>
+          </div>
+        </div>
+        <svg id="figLayerStrip" viewBox="0 0 940 86"></svg>
+      </div>
+
+      <div class="plate-caption">
+        <strong>一眼读懂分工：</strong>
+        原版 28 层里，<strong>MLP 独占 54.05% FLOPs</strong>，是支柱一的核心主刀区（换为单核融合 MoE）；
+        <strong>Attention（30.03%）经真 2B 实测后保持原版全注意不动</strong>（曾测 3:1 滑窗+GQA4，因真 2B 掉 -0.44 pp 已果断剪枝）；
+        <strong>LM Head（15.92%）与 Embedding 刻意锁定原版 BF16</strong>，避开后期梯度爆炸；
+        而在网络之外，支柱二改造输入数据配比与 Phase-2 截断，多机系统重排 28 层在 4 张 5090 上的切分（<code>9|9|9|1 → 7|8|8|5</code>）以守住 32 GB 显存红线。
+      </div>
+    </div>
+
+    <!-- Baseline Provenance Note -->
+    <div class="provenance-strip">
+      <div class="prov-col">
+        <h4>全量 1.4T 基线从哪来？（22,514 H / 57.81%）</h4>
+        <p>
+          直接取自原论文 <code>arXiv:2608.27370</code> 与官方 HuggingFace 模型卡 <code>thu-pacman/Puro-2B-Base</code>：
+          Phase 1（24×5090，<code>6,009 H</code>）+ Phase 2（96×5090，<code>16,505 H</code>）= <strong>22,514 有效训练卡时</strong>，
+          官方 15 项基准 CMA 均分 <strong>57.81%</strong>（课程 -30% 红线为 <code>≤ 15,760 H</code>）。
+        </p>
+      </div>
+      <div class="prov-col">
+        <h4>本文对照基线从哪来？（34.54% / 35.28% / 2,177 ms）</h4>
+        <p>
+          均由我们在同集群上用官方 <code>Puro-Megatron</code> 代码（对齐 <code>run_puro_2b.sh</code> 架构、FP8 与 MuonH）和吕凯风老师锁定的官方 <code>1.4006T</code> 数据集（<code>puro-historical-v1-20261202</code>）从零亲手复现，
+          双方统一采用对原版 Dense 更优的 <code>MUON_LR_MULT=3.5</code> 及同一套 <code>64,464</code> 题 Official Puro-15 评测。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PILLAR 1 -->
+  <section class="chapter" id="pillar1">
+    <div class="sec-head">
+      <div class="sec-num">01 / 03</div>
+      <div>
+        <h2 class="sec-title">支柱一：放大看占 54% 计算的 MLP 层——替换为 MuonH 兼容的单核融合 MoE</h2>
+        <p class="sec-lead">
+          从上面的架构全貌（FIG 2）已经能一眼看出：每一层 Transformer 里最烧算力的模块，就是独占 <strong>54.05% FLOPs</strong> 的稠密 SwiGLU MLP（<code>2048→6144→2048</code>）。
+          在 1.4T 数据（约 700 token/参数）的高过训区间里，把这 28 层的 Dense MLP 换成稀疏 MoE 在直觉上很自然，但真正跑在 Puro-Megatron 上会撞上两堵硬墙——跨过这两堵墙，才是这项改动真正的学术价值。
+        </p>
+      </div>
+    </div>
+
+    <div class="plate">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">FIG 3</span>局部放大（×28 层 MLP 子层）：稠密 MLP（全激活）vs 单核融合 FastGroupedMoE（稀疏激活）</div>
+        <div class="seg" id="moeToggle">
+          <button class="active" data-mode="dense">原始 Puro-2B Dense (100% 激活)</button>
+          <button data-mode="moe">我们的 FastGroupedMoE (37.5% 激活)</button>
+        </div>
+      </div>
+      <svg id="figMoeArch" viewBox="0 0 980 280"></svg>
+      <div class="plate-caption">
+        <strong>图注：</strong> 点击右上角切换视角。原始 Puro-2B 中 MLP 占每 token 理论 FLOPs 的 <strong>54.05%</strong>（Attention 30.03%，LM Head 15.92%）。
+        原版 Megatron 的 <code>TEGroupedMLP</code> 靠 Python 循环逐专家启动内核，实测反而比 Dense 慢 <code>1.5–1.8×</code>；
+        我们改用单核 <code>torch._grouped_mm</code> + 融合 Triton 路由核，让 <strong>2× 总容量、37.5% 激活宽度</strong>真正兑现为端到端 <strong>-10% ~ -16%</strong> 的真实墙钟提速。
+      </div>
+    </div>
+
+    <div class="grid-equal" style="margin-top: 22px;">
+      <div class="plate" style="margin-top: 0;">
+        <div class="plate-head">
+          <div class="plate-title"><span class="fig-id">FIG 3b</span>科学发现 A：MuonH 优化器 3D 专家球面失配与修复</div>
+        </div>
+        <svg id="figHyperball" viewBox="0 0 460 225"></svg>
+        <div class="plate-caption">
+          <strong>原因：</strong> Puro 原版 <code>MuonHyperball</code> 仅把 2D 矩阵锁在固定半径球面上；换成 3D 打包专家权重 <code>[E, 2F, H]</code> 后，优化器漏拷属性导致 16 个专家的权重范数自由漂移（实测最大/最小专家范数比恶化至 <strong>1.585×</strong>）。
+          补齐逐专家独立超球面投影与 SwiGLU <code>gate/up</code> 分离正交化后，范数比被死死锁在 <strong>1.002×</strong>，验证损失立刻反超 Dense。
+        </div>
+      </div>
+
+      <div class="plate" style="margin-top: 0;">
+        <div class="plate-head">
+          <div class="plate-title"><span class="fig-id">FIG 3c</span>科学发现 B：细粒度路由方差塌缩（1/16）与零成本缩放</div>
+        </div>
+        <svg id="figScale" viewBox="0 0 460 225"></svg>
+        <div class="plate-caption">
+          <strong>原因：</strong> 当每个专家宽度缩为 Dense 的 1/8 且路由权重 L1 归一时，初始化阶段 MoE 输出方差只有 Dense 的 <strong>1/16</strong>，造成严重冷启动坑。
+          加入零 FLOPs 路由缩放因子 <code>scale = 2.5</code> 恢复 <code>6.25×</code> 方差后，0.35B 终局差距直缩 <strong>-80.7%</strong>；迁移到真 2B（10.49B tok）后，MoE 在 15 项基准全面反超 Dense <strong>+0.56 pp</strong>（HumanEval <strong>+5.49 pp</strong>）。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PILLAR 2 -->
+  <section class="chapter" id="pillar2">
+    <div class="sec-head">
+      <div class="sec-num">02 / 03</div>
+      <div>
+        <h2 class="sec-title">支柱二：零外部数据，靠 Phase 1 配比重构与 Phase 2 尾部截断再省 30%</h2>
+        <p class="sec-lead">
+          严格锁定官方 1.4006T 数据集不做任何外挂。我们审计全量分片后发现：<strong>Phase 1 把评测最看重的数学与代码饿着了 3 倍</strong>，
+          而<strong>占总卡时 73.3% 的 Phase 2（960B）</strong>按质量严格单调递增——直接裁掉低质前半段，竟然比均匀抽稀、甚至比 100% 全量 Dense 更强。
+        </p>
+      </div>
+    </div>
+
+    <div class="plate">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">FIG 4a</span>Phase 1（439B）数据配比：官方原配 vs RegMix-Puro15 代理回归最优配比</div>
+      </div>
+      <svg id="figRegmix" viewBox="0 0 980 235"></svg>
+      <div class="plate-caption">
+        <strong>图注：</strong> 基于全 10 域（含完整 Nemotron 子集）32 组 150M 代理回归（LOOCV R² = 0.82），官方把高噪 Web/Synth 配重过高（49.2%），而 Code + Math 仅占 10.0%。
+        <strong>RegMix-Puro15</strong> 将高质 STEM/Code 提至 30.9%（全量 439B 重复次数均 ≤ 2.44×，杜绝过拟合），在 0.6B 等算力实测中 15 基准赢 <strong>+0.59 pp</strong>（Math+Code 4 项全胜 <strong>+22% rel</strong>），等损失节省 <strong>~15% tokens</strong>。
+      </div>
+    </div>
+
+    <div class="plate">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">FIG 4b</span>Phase 2（960B，占总卡时 73.3%）课程截断交互探索：为什么「砍前留后 55%」能反杀 100% Dense？</div>
+      </div>
+      <div class="slider-row">
+        <label>点击切换不同 Phase-2 算力截断策略，观察覆盖区间与真 2B 官方 15 基准实测均分：</label>
+        <div class="curr-pills" id="currPills">
+          <button data-cur="dense100">官方 Dense 100% (基线 35.28%)</button>
+          <button data-cur="unif65">MoE 均匀抽稀 65% (35.57%)</button>
+          <button class="active" data-cur="tail55">MoE 尾部截断 55% [最优] (35.64%)</button>
+          <button data-cur="tail45">MoE 尾部截断 45% (35.43%)</button>
+        </div>
+      </div>
+      <svg id="figCurriculum" viewBox="0 0 980 265"></svg>
+      <div class="plate-caption" id="currCaption">
+        <strong>核心洞见：</strong> Phase 2 从 D1 到 D10 的数学内容比例从 <code>19.9%</code> 单调爬升至 <code>27.9%</code>。直接放弃低质前 45%、只训最高质后 55%（<strong>Tail-Kept 55%</strong>），省下 45% Phase-2 卡时（约总算力 -33%），真 2B 均分反而达到 <strong>35.64%</strong>，超越 100% 全量 Dense <strong>+0.36 pp</strong>！同时 Phase-3 模型平均必须使用<strong>冻结路由 MoE Soup</strong>（2/2 稳定击败均匀平均 Soup <code>+0.05 ~ +0.11 pp</code>）。
+      </div>
+    </div>
+  </section>
+
+  <!-- PILLAR 3 -->
+  <section class="chapter" id="pillar3">
+    <div class="sec-head">
+      <div class="sec-num">03 / 03</div>
+      <div>
+        <h2 class="sec-title">支柱三：推理零开销的前沿提质（Puro-Next）与原创「25% 难词稀疏 MTP」</h2>
+        <p class="sec-lead">
+          在支柱一 + 二已经稳省 50% 算力的基础上，我们在 0.6B 严控条件下系统检验了 4 项最前沿的架构升级，实现了 <strong>4/4 全部正收益</strong>且组合具备 <strong>91.6%–104.2% 线性可加性</strong>；
+          随后针对最值钱但也最昂贵的 MTP-1，我们提出了原创的<strong>「25% 难词稀疏 MTP-1」</strong>，直接把它的步时税砍掉一半以上。
+        </p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="plate" style="margin-top: 0;">
+        <div class="plate-head">
+          <div class="plate-title"><span class="fig-id">FIG 5a</span>0.6B 前沿架构四连胜消融（15 项基准均分与增量）</div>
+        </div>
+        <svg id="figFrontier" viewBox="0 0 540 275"></svg>
+        <div class="plate-caption">
+          <strong>叠加验证：</strong> 把前三名（<code>Shared+k2 + Engram + MTP-1</code>）合体为 <strong>Puro-Next</strong> 后，0.6B 完整验证集实现 <code>91.6%</code>（P1）与 <code>104.2%</code>（P2）可加性，刷新 0.6B 最高 Math/Code（<code>3.46%</code>）；放大到全注意真 2B（<code>404 TFLOP/s/GPU</code>）跑至 <code>2,648</code> 步且<strong>尚未退火</strong>（LR=2.40e-3），已达 <strong>Avg15 = 31.26% / MC-4 = 7.33%</strong>（HumanEval <code>11.59%</code>, MBPP <code>13.62%</code>），提前反超完全退火的官方 2B Dense @ 2k（<code>30.82% / 5.01%</code>）。
+        </div>
+      </div>
+
+      <div class="plate" style="margin-top: 0;">
+        <div class="plate-head">
+          <div class="plate-title"><span class="fig-id">FIG 5b</span>原创机制：25% 难词稀疏 MTP-1（步时税砍半、解锁 &lt;32 GB 与因果对照）</div>
+          <div class="seg" id="mtpToggle">
+            <button data-mtp="full">全量 100% MTP</button>
+            <button class="active" data-mtp="sub">25% 难词稀疏 MTP</button>
+          </div>
+        </div>
+
+        <p style="font-size: 13px; color: var(--ink-soft); margin-bottom: 10px;">
+          MTP-1 之所以慢（+30%–44% 步时）且爆显存（+5 GB logits），是因为它给每一个毫无难度的虚词（<code>the, is, ,</code>）都重算了一遍 <strong>151,936 词表大矩阵</strong>。
+          我们的做法：保留 MTP 注意力完整上下文，仅在进入 152k 词表头前，动态挑选 <strong>12.5% 主 loss 最高难词</strong>（深蓝）+ <strong>12.5% 随机保底词</strong>（灰蓝）：
+        </p>
+
+        <div class="token-stream" id="tokenStream">
+          <span class="tok easy">Let</span>
+          <span class="tok easy">f(x)</span>
+          <span class="tok easy">=</span>
+          <span class="tok hard">∫₀^∞</span>
+          <span class="tok hard">e^(-x²)</span>
+          <span class="tok easy">dx</span>
+          <span class="tok easy">.</span>
+          <span class="tok easy">By</span>
+          <span class="tok hard">polar</span>
+          <span class="tok rand">coordinates</span>
+          <span class="tok easy">,</span>
+          <span class="tok easy">we</span>
+          <span class="tok easy">get</span>
+          <span class="tok easy">I²</span>
+          <span class="tok easy">=</span>
+          <span class="tok hard">π</span>
+          <span class="tok easy">,</span>
+          <span class="tok easy">so</span>
+          <span class="tok rand">I</span>
+          <span class="tok easy">=</span>
+          <span class="tok hard">√π/2</span>
+          <span class="tok easy">.</span>
+          <span class="tok easy">def</span>
+          <span class="tok rand">solve</span>
+          <span class="tok easy">(n):</span>
+          <span class="tok hard">dp[i]</span>
+          <span class="tok easy">=</span>
+          <span class="tok hard">min</span>
+          <span class="tok easy">(dp[i-1]</span>
+          <span class="tok easy">+</span>
+          <span class="tok easy">1)</span>
+        </div>
+
+        <svg id="figSubMtp" viewBox="0 0 420 148" style="margin-top: 14px;"></svg>
+        <div class="plate-caption" id="mtpCaption">
+          <strong>实测与因果对照：</strong> ① <strong>速度与显存：</strong> 0.6B 砍掉 <strong>-64.7%</strong> MTP 步时税（<code>+29.5%→+10.4%</code>）并省 <strong>-13.6 GB</strong> 显存；真 2B 跨机 <code>PP=4</code>（<code>64577</code>）直砍 <strong>-613 ms/step (-48.7% 税)</strong>，并把最坏 <code>DP=1</code> 显存从 <strong><code>32.75 GB</code> (OOM) 拉回 <code>31.15 GB</code> (&lt;32 GB 安全!)</strong>。② <strong>严格因果证明（64,464 题）：</strong> 同 25% 算力下，<strong>难词 Mix 在 6/6 指标横扫随机采样</strong>（Avg15 <code>28.35% vs 28.04%</code> <strong>+0.31 pp</strong>，MC-4 <code>2.38% vs 1.52%</code> <strong>+56.6% rel</strong>），推理 <strong>0% 开销</strong>。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SYSTEMS: 5090 REALITY CHECK -->
+  <section class="chapter" id="systems">
+    <div class="sec-head">
+      <div class="sec-num">04 / 05</div>
+      <div>
+        <h2 class="sec-title">真正能上 96 卡 RTX 5090 吗？—— 96 卡通信账、32 GB 显存红线与切分权衡</h2>
+        <p class="sec-lead">
+          题目硬性要求方案必须高效跑在消费级 32 GB RTX 5090（无 NVLink、多机网卡互联）上。
+          下面分两张图彻底讲清：<strong>① 在 96 卡（12 机 × 8 卡）上，<code>PP=4</code> 与 <code>PP=2</code> 到底哪些通信一样、哪些有本质区别</strong>；<strong>② 为什么不能傻均分成 <code>7|7|7|7</code>，以及如何用 <code>7|8|8|5</code> 稳放满血全注意力</strong>。
+        </p>
+      </div>
+    </div>
+
+    <div class="plate">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">FIG 6a</span>96 卡 RTX 5090（12 机 × 8 卡，GBS=1536）拓扑与通信账逐项拆解：PP=4 vs PP=2</div>
+      </div>
+      <svg id="figCluster96" viewBox="0 0 980 328"></svg>
+      <div class="plate-caption">
+        <strong>一眼分清「两种通信」：</strong>
+        在 8 卡/台的真 96 卡集群上，<code>PP=4</code> 与 <code>PP=2</code> 有两点<strong>完全相同</strong>：流水线传递（PP）都关在单机内、且跨 12 台机器的梯度同步（DP）若走分层归约，每台机器出网卡总量都是 1 份完整模型（<code>12.36 GB/机</code>）。
+        <strong>真正拉开差距的是 3 处硬约束：</strong> <code>PP=2</code> 只省了区区 <code>2.7%</code> 流水线气泡（<code>8.6%→5.9%</code>），代价却是无 NVLink 机内单卡 PCIe 同步量翻倍（<code>6.05 vs 2.96 GB</code>）、可掩盖通信的微批砍半（<code>16 vs 32</code>），且单卡塞 14 层难以稳放满血全注意力 <code>3.1B</code> MoE。因此默认锁定 <code>PP=4</code>，上 5090 首日 10 分钟预检再实测确认。
+      </div>
+    </div>
+
+    <div class="plate">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">FIG 6b</span>2 机 × 2 卡实测（拆穿单机 NVLink 假象）与 32 GB 逐卡显存红线审计</div>
+        <div class="seg" id="topoToggle">
+          <button data-topo="single">单机 NVLink 视角（会误导！）</button>
+          <button class="active" data-topo="xnode">真实跨节点多机视角（4 卡实测）</button>
+        </div>
+      </div>
+      <div class="grid-equal">
+        <svg id="figTopo" viewBox="0 0 460 240"></svg>
+        <svg id="figVram" viewBox="0 0 460 240"></svg>
+      </div>
+      <div class="plate-caption" id="sysCaption">
+        <strong>实测要点与切分原理：</strong>
+        ① 左图（<code>2 机 × 2 卡</code>）对比 <code>PP=4 DP=1</code> 与 <code>PP=2 DP=2</code>，直接暴露单机 NVLink 会掩盖 2× 单卡 DP 通信墙（单机看似快 <code>-5.5%</code>，跨机实测反慢 <code>+22.4%</code>，即使放大到 <code>GBS=256</code> 仍慢 <code>+5.3%</code>）；
+        ② 右图展示为何必须把原版 <code>9|9|9|1</code>（Stage 0 为 <code>36.8G OOM</code>）重平衡为 <strong><code>7|8|8|5</code>（满血全注意 <code>4-in-1</code> 仅 <code>29.82 GB</code> alloc / <code>~26 GB @ 96卡</code>）</strong>——同时绝不可傻均分为 <code>7|7|7|7</code>（因 Stage 3 的 <code>152k BF16 LM Head</code> 耗时顶 <code>4~8</code> 层 FP8，实测 <code>7|7|7|7</code> 暴慢 <code>+28.6%</code>！）。
+      </div>
+    </div>
+  </section>
+
+  <!-- DIAGNOSTICS / NEGATIVE RESULTS -->
+  <section class="chapter" id="diagnostics">
+    <div class="sec-head">
+      <div class="sec-num">05 / 05</div>
+      <div>
+        <h2 class="sec-title">最有含金量的 3 项「科学排雷」（证明我们懂原理，而不是盲目调参）</h2>
+        <p class="sec-lead">
+          课程评分标准明确鼓励<strong>有严谨因果归因的负结果与边界探测</strong>。以下三项排雷不仅替 96 卡 5090 避开了巨坑，也是报告和答辩里最能体现学术深度的亮点。
+        </p>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="diag-card">
+        <div class="diag-tag">DIAGNOSTIC 01 · PRECISION BOUNDARY</div>
+        <h4>TE FP8 LM Head 在 2B 后期必然发散</h4>
+        <svg viewBox="0 0 320 96">
+          <line x1="16" y1="78" x2="306" y2="78" stroke="#E4DFD3" stroke-width="1"/>
+          <line x1="120" y1="12" x2="120" y2="78" stroke="#B91C1C" stroke-dasharray="3,3" stroke-width="1"/>
+          <text x="125" y="21" font-size="10" fill="#B91C1C" class="svg-mono">iter 1250 尖锐化拐点</text>
+          <polyline fill="none" stroke="#1D4ED8" stroke-width="2" points="16,64 70,62 120,63 185,64 245,65 300,65"/>
+          <polyline fill="none" stroke="#B91C1C" stroke-width="2.2" points="16,63 70,61 120,58 162,38 208,24 256,16 300,20"/>
+          <text x="302" y="57" text-anchor="end" font-size="10" fill="#1D4ED8" class="svg-mono">BF16 LM (gn=0.35)</text>
+          <text x="302" y="36" text-anchor="end" font-size="10" fill="#B91C1C" class="svg-mono">FP8 LM (gn→4.09)</text>
+        </svg>
+        <p>把 152k 词表 LM Head 量化为 E4M3 FP8 在小模型看似无损还快 4%，但在真 2B 跑过 1,250 步后，logit 分布尖锐化触发梯度范数暴涨 5 倍，最终大掉 <strong>-1.39 pp</strong>。仅关掉该开关即刻恢复反超 Dense。</p>
+        <div class="diag-verdict">结论：LM Head 必须锁死 BF16（复现 DeepSeek-V3）</div>
+      </div>
+
+      <div class="diag-card">
+        <div class="diag-tag">DIAGNOSTIC 02 · ATTNRES × MUONH + TRITON</div>
+        <h4>未缩放 AttnRes 坍塌 → 1/√D 修复 + Triton 提速 3.3×</h4>
+        <svg viewBox="0 0 320 96">
+          <rect x="14" y="14" width="292" height="18" rx="2" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="0.8"/>
+          <rect x="14" y="14" width="292" height="18" rx="2" fill="#B91C1C" opacity="0.14"/>
+          <text x="20" y="26.5" font-size="10" fill="#B91C1C" class="svg-mono">Eager PyTorch: 102.7 ms/mb (+22.4% 步时)</text>
+          <rect x="14" y="42" width="88" height="18" rx="2" fill="#1D4ED8"/>
+          <text x="108" y="54.5" font-size="10" fill="#1D4ED8" font-weight="600" class="svg-mono">Triton v2.1: 31.2 ms (3.29× 快)</text>
+          <text x="14" y="80" font-size="9.8" fill="#6B6860" class="svg-sans">先解 |w·K|=55 坍塌 (+0.21pp)，再解多 warp 竞态 (cos 0.999999)</text>
+        </svg>
+        <p>查 DCP 权重发现 MuonH 高 LR 把未缩放查询推到 <code>|w·K|≈55</code> 引发 one-hot 坍塌；加 <code>1/√D</code> 立即翻正至 <strong>+0.21 pp</strong>，手写零溢出 2-Pass 融合 Triton 核再提速 <strong>3.29×</strong>。</p>
+        <div class="diag-verdict">结论：理论归因 + 系统融合双闭环范例</div>
+      </div>
+
+      <div class="diag-card">
+        <div class="diag-tag">DIAGNOSTIC 03 · BLACKWELL NVFP4 GATE</div>
+        <h4>100% NVFP4 会掉分 → 80%/20% 混合零掉点</h4>
+        <svg viewBox="0 0 320 96">
+          <text x="12" y="23" font-size="10" fill="#475569" class="svg-mono">Hopper FP8</text>
+          <rect x="96" y="13" width="128" height="13" rx="1.5" fill="#475569"/>
+          <text x="230" y="23" font-size="10" fill="#18181B" class="svg-mono">24.10% (基线)</text>
+
+          <text x="12" y="49" font-size="10" fill="#B91C1C" class="svg-mono">100% NVFP4</text>
+          <rect x="96" y="39" width="112" height="13" rx="1.5" fill="#B91C1C" opacity="0.72"/>
+          <text x="214" y="49" font-size="10" fill="#B91C1C" class="svg-mono">23.93% (-0.17)</text>
+
+          <text x="12" y="75" font-size="10" fill="#1D4ED8" class="svg-mono">80%FP4→FP8</text>
+          <rect x="96" y="65" width="128" height="13" rx="1.5" fill="#1D4ED8"/>
+          <text x="230" y="75" font-size="10" fill="#1D4ED8" font-weight="600" class="svg-mono">24.10% (0.00!)</text>
+        </svg>
+        <p>严格逐比特同前缀的 Quartet-II（E2M1 + H16 + 随机舍入反向）门控实测：全程 NVFP4 掉 <code>-0.17 pp</code>；末尾 20% 切回原生 FP8 仅 50 步就追平 <strong>0.00 pp 精确零掉点</strong>。</p>
+        <div class="diag-verdict">结论：5090 Day-1 可冲 -61.8%（~8,600 H）</div>
+      </div>
+    </div>
+
+    <!-- Clean final summary table -->
+    <div class="plate" style="margin-top: 26px;">
+      <div class="plate-head">
+        <div class="plate-title"><span class="fig-id">TABLE 1</span>面向 RTX 5090 1.4T 正式生产的逐级落地方案一览</div>
+      </div>
+      <table class="acad">
+        <thead>
+          <tr>
+            <th>方案层级</th>
+            <th>核心改动组合（仅保留经验证的高性价比项）</th>
+            <th class="num">预估 1.4T 卡时</th>
+            <th class="num">省算力幅度</th>
+            <th>验证状态与 5090 风险</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>官方基线</td>
+            <td>Puro-2B Dense FP8 + 原版 Phase 1/2 (PP=4)</td>
+            <td class="num">22,514 H</td>
+            <td class="num">0.0%</td>
+            <td>论文金标准（15 项均分 57.81）</td>
+          </tr>
+          <tr class="highlight">
+            <td>Tier 1（推荐兜底）</td>
+            <td>FastMoE k=3 (全注意 4-in-1, PP=4 7885, BF16 LM) + RegMix + Phase-2 Tail-55% + 冻结路由 Soup</td>
+            <td class="num">11,343 H</td>
+            <td class="num">-49.6%</td>
+            <td>H100 真 2B 双阶段 + 跨机 &lt;32 GB 全证（35.64% &gt; 35.28%）</td>
+          </tr>
+          <tr>
+            <td>Tier 2（Puro-Next）</td>
+            <td>Tier 1 升级为 Shared+k2 + Engram (PP=4 已修) + 25% 难词稀疏 MTP-1</td>
+            <td class="num">~10,600 H</td>
+            <td class="num">-52.9%</td>
+            <td>0.6B Mix 6/6 胜随机 (+56.6% MC-4) + 跨机 31.15G &lt;32G + 真 2B 31.26%</td>
+          </tr>
+          <tr>
+            <td>Tier 3（极限省卡）</td>
+            <td>Tier 2 + Blackwell 原生 TE Hybrid 80% NVFP4 → 20% FP8</td>
+            <td class="num">~8,600 H</td>
+            <td class="num">-61.8%</td>
+            <td>配对门控 0.00 pp 已证；5090 Day-1 跑 500 步放行</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span>Puro-2B Compute Efficiency · Tsinghua IIIS Fall 2026</span>
+    <span>Dataset Locked: puro-historical-v1-20261202 (1.4006T) · Official Puro-15 (64,464 Qs)</span>
+  </footer>
+</main>
+
+<script>
+// === Reading progress bar & active nav ===
+window.addEventListener('scroll', () => {
+  const h = document.documentElement;
+  const pct = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100;
+  document.getElementById('progressBar').style.width = Math.min(100, Math.max(0, pct)) + '%';
+});
+
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, text = null) {
+  const node = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== null) node.textContent = text;
+  return node;
+}
+
+// === FIGURE 1: Interactive Compute Waterfall ===
+const WF_DATA = {
+  tier1: {
+    caption: '<strong>Tier 1 稳态落地（-49.6%）：</strong> 100% 保留原版全注意力（4-in-1），基于 H100 真 2B 两阶段实证（35.64% 反超 100% Dense 35.28%）与 32 GB 实测，比 -30% 红线多留 <strong>+19.6 pp 安全气囊</strong>。',
+    steps: [
+      { label: '官方 Puro-2B\nDense 基线', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
+      { label: '支柱一\n单核融合 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
+      { label: '支柱二 (P1)\nRegMix 配比', start: 14850, end: 16210, val: '-1,360 H', delta: '-6.0%', type: 'cut' },
+      { label: '支柱二 (P2)\nTail-55% 截断', start: 11343, end: 14850, val: '-3,507 H', delta: '-15.6%', type: 'cut' },
+      { label: 'Tier 1 最终\n预估 5090 卡时', start: 0, end: 11343, val: '11,343 H', delta: '-49.6%', type: 'final' },
+    ]
+  },
+  tier2: {
+    caption: '<strong>Tier 2 Puro-Next（-52.9%）：</strong> 在 Tier 1 基础上升级为 <code>Shared+k2 + GPU Engram + 25% 难词稀疏 MTP-1</code>（0% 推理开销），以更高样本效率进一步压缩至 <code>~10,600 H</code>。',
+    steps: [
+      { label: '官方 Puro-2B\nDense 基线', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
+      { label: '支柱一\n单核融合 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
+      { label: '支柱二\nRegMix+Tail55', start: 11343, end: 16210, val: '-4,867 H', delta: '-21.6%', type: 'cut' },
+      { label: '支柱三\nPuro-Next 提质', start: 10600, end: 11343, val: '-743 H', delta: '-3.3%', type: 'cut' },
+      { label: 'Tier 2 最终\nPuro-Next FP8', start: 0, end: 10600, val: '~10,600 H', delta: '-52.9%', type: 'final' },
+    ]
+  },
+  tier3: {
+    caption: '<strong>Tier 3 Blackwell 极限（-61.8%）：</strong> 叠加已获 <code>0.00 pp</code> 零掉点配对门控的 <strong>Hybrid 80% NVFP4 → 20% FP8</strong>（5090 Day-1 跑 500 步实测放行），冲击 <code>~8,600 H</code>。',
+    steps: [
+      { label: '官方 Puro-2B\nDense 基线', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
+      { label: '支柱一\n单核融合 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
+      { label: '支柱二\nRegMix+Tail55', start: 11343, end: 16210, val: '-4,867 H', delta: '-21.6%', type: 'cut' },
+      { label: '支柱三 + NVFP4\nHybrid 80/20', start: 8600, end: 11343, val: '-2,743 H', delta: '-12.2%', type: 'cut' },
+      { label: 'Tier 3 最终\nBlackwell 极限', start: 0, end: 8600, val: '~8,600 H', delta: '-61.8%', type: 'final' },
+    ]
+  }
+};
+
+function drawWaterfall(tierKey) {
+  const svg = document.getElementById('figWaterfall');
+  svg.innerHTML = '';
+  const data = WF_DATA[tierKey];
+  document.getElementById('wfCaption').innerHTML = data.caption;
+
+  const padL = 68, padR = 30, padT = 32, padB = 58;
+  const W = 980, H = 315;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const maxV = 25000;
+  const yOf = v => padT + plotH * (1 - v / maxV);
+
+  // Horizontal grid lines
+  [0, 5000, 10000, 15000, 20000, 25000].forEach(tick => {
+    const y = yOf(tick);
+    svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: tick === 0 ? '#18181B' : '#EFECE4', 'stroke-width': tick === 0 ? 1.2 : 1 }));
+    svg.appendChild(el('text', { x: padL - 10, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6B6860', class: 'svg-mono' }, tick === 0 ? '0' : (tick / 1000) + 'k'));
+  });
+  svg.appendChild(el('text', { x: 18, y: padT - 10, 'font-size': 11, fill: '#6B6860', class: 'svg-mono' }, 'RTX 5090 GPU-Hours'));
+
+  // Target red line (-30% = 15,760 H)
+  const yTarget = yOf(15760);
+  svg.appendChild(el('line', { x1: padL, y1: yTarget, x2: W - padR, y2: yTarget, stroke: '#B91C1C', 'stroke-width': 1.4, 'stroke-dasharray': '6,4' }));
+  svg.appendChild(el('rect', { x: W - padR - 208, y: yTarget - 20, width: 204, height: 18, rx: 2, fill: '#FEF2F2' }));
+  svg.appendChild(el('text', { x: W - padR - 106, y: yTarget - 7, 'text-anchor': 'middle', 'font-size': 11, fill: '#B91C1C', 'font-weight': 600, class: 'svg-mono' }, '课程要求红线: 15,760 H (-30%)'));
+
+  const n = data.steps.length;
+  const colW = plotW / n;
+  const barW = Math.min(118, colW * 0.58);
+
+  data.steps.forEach((s, i) => {
+    const cx = padL + colW * (i + 0.5);
+    const x = cx - barW / 2;
+    const yTop = yOf(s.end);
+    const yBot = yOf(s.start);
+    const h = Math.max(4, yBot - yTop);
+
+    // Connector dashed line from previous step
+    if (i > 0) {
+      const prev = data.steps[i - 1];
+      const prevRight = padL + colW * (i - 0.5) + barW / 2;
+      const connY = yOf(prev.type === 'base' ? prev.end : prev.start);
+      svg.appendChild(el('line', { x1: prevRight, y1: connY, x2: x, y2: connY, stroke: '#C9C1B0', 'stroke-width': 1, 'stroke-dasharray': '3,3' }));
+    }
+
+    const fill = s.type === 'base' ? '#64748B' : (s.type === 'cut' ? '#3B82F6' : '#1E3A8A');
+    const opacity = s.type === 'cut' ? '0.86' : '0.95';
+    svg.appendChild(el('rect', { x, y: yTop, width: barW, height: h, rx: 2, fill, opacity }));
+
+    // Value above bar
+    svg.appendChild(el('text', { x: cx, y: yTop - 9, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill, class: 'svg-mono' }, s.val));
+    // Delta inside or just below
+    if (h >= 24) {
+      svg.appendChild(el('text', { x: cx, y: yTop + h / 2 + 4, 'text-anchor': 'middle', 'font-size': 11, fill: '#FFFFFF', 'font-weight': 600, class: 'svg-mono' }, s.delta));
+    }
+
+    // Multiline x-label
+    const lines = s.label.split('\n');
+    lines.forEach((ln, li) => {
+      svg.appendChild(el('text', { x: cx, y: H - padB + 20 + li * 16, 'text-anchor': 'middle', 'font-size': 12, fill: li === 0 ? '#18181B' : '#6B6860', 'font-weight': li === 0 ? 600 : 400, class: 'svg-label' }, ln));
+    });
+  });
+}
+
+document.querySelectorAll('#tierToggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#tierToggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    drawWaterfall(btn.dataset.tier);
+  });
+});
+
+// === FIGURE 2: Interactive Full Architecture X-Ray & Layer-by-Layer Surgery Map ===
+const ARCH_COMPONENTS = {
+  emb: {
+    badge: '刻意保持原版', badgeCls: 'keep',
+    title: 'Token Embedding（词嵌入层）',
+    meta: '参数 311M (15.5%) · 计算量 ~0% FLOPs · PP Stage 0',
+    orig: '词表 151,936 × 隐藏维 2,048，Untied 独立权重（不与 LM Head 共享）。',
+    after: '100% 保留原版结构与精度；仅 Tier 2 进阶版于 L2/L14 旁路挂载 GPU Engram（仅 +3.6% 步时）。',
+    why: '<strong>为何不动？</strong> 查表操作几乎不耗矩阵 FLOPs，压缩它省不了卡时反损表达；只需减少 Stage 0 层数（9→7）为 32 GB 显存让路。',
+    href: '#systems', linkText: '查看 32 GB Stage 0 显存分配 →'
+  },
+  attn: {
+    badge: '保持原版（已实测剪枝）', badgeCls: 'keep',
+    title: 'Attention 子层（×28 层 · 保持全注意力）',
+    meta: '原版占全网 30.03% FLOPs（其中 SDPA 仅 12.01%）',
+    orig: '28 层全部采用 4,096 全长度因果注意力，GQA 16:8（kv_dim = 128），Blockwise FP8。',
+    after: '保持原版不动！我们曾试过 3:1 SWA-1024 + GQA 16:4：小模型 0.17B/0.6B 无损，但真 2B 相对全注意 4-in-1 吐回 -0.44 pp 且仅快 ~1%，果断剪枝。',
+    why: '<strong>科学取舍：</strong> PP=4 下全注意 4-in-1 已稳压在 29.82 GB < 32 GB，没必要为 1% 速度牺牲 0.44 pp 精度——把刀口严格收束到 MLP！',
+    href: '#pillar1', linkText: '进入支柱一：只动 MLP 如何反超 +0.56 pp →'
+  },
+  mlp: {
+    badge: '支柱一 · 核心主刀区', badgeCls: 'core',
+    title: 'FFN / MLP 子层（×28 层 · 最大算力黑洞）',
+    meta: '原版独占 54.05% FLOPs · 占非嵌入参数 68% · 省 ~-28% 总算力',
+    orig: '稠密 SwiGLU MLP（2048 → 6144 → 2048），每 token 必须 100% 全量读写计算整块矩阵。',
+    after: '替换为单核 FastGroupedMoE（16×768 选 k=3 或 Shared+k2，仅激活 37.5%），配 MuonH 3D 球面锁与 scale=2.5。',
+    why: '<strong>为何主刀这里？</strong> 1.4T 数据属重度过训（700 TPP）极缺容量；稀疏 MoE 令容量翻倍（3.1B）、单步提速 -10% ~ -16%。',
+    href: '#pillar1', linkText: '↓ 深入支柱一：放大看 MLP 与 MuonH 修复'
+  },
+  lm: {
+    badge: '刻意锁定 BF16（排雷教训）', badgeCls: 'keep',
+    title: 'Untied LM Head（152k 输出词表头）',
+    meta: '参数 311M · 占全网 15.92% FLOPs · PP Stage 3 末端',
+    orig: '2,048 → 151,936 线性投影（与 Embedding 独立），原生采用 BF16 计算 logits 与交叉熵。',
+    after: '刻意锁定 BF16 不量化！实测 TE E4M3 FP8 LM Head 在真 2B 过 1,250 步后必发散，大掉 -1.39 pp。',
+    why: '<strong>为何绝不省这 4%？</strong> 后期 152k 词表 logit 高度尖锐，FP8 尾数精度不足触发梯度飙升 5×（0.35 → 4.09），复现 DeepSeek-V3 结论。',
+    href: '#diagnostics', linkText: '查看 FP8 LM Head 因果排雷曲线 →'
+  },
+  pp: {
+    badge: '5090 多机系统重平衡', badgeCls: 'trim',
+    title: '28 层流水线切分（PP=4 · 32 GB 5090）',
+    meta: '守住 32 GB 红线 · 平衡 BF16 LM Head · 96 卡单卡通信减半',
+    orig: '官方 Phase-2 用 9|9|9|1（Stage 3 只放 1 层是因为 152k BF16 LM Head 耗时顶 4~8 层 FP8），Dense 贴边 30.5 GB。',
+    after: '重平衡为 7|8|8|5（满血 4-in-1 降至 29.8 GB alloc，96 卡 DP=24 仅 ~26 GB），避开 7|7|7|7 暴慢 +28.6%，单卡 PCIe 同步量仅为 PP=2 一半。',
+    why: '<strong>为何不选 PP=2？</strong> 96 卡上 PP=2 只省 2.7% 气泡，却令单卡 PCIe 流量翻倍（6.05 vs 2.96 GB）且 14 层极难放满血 3.1B。',
+    href: '#systems', linkText: '↓ 查看 96 卡拓扑通信账与 32 GB 实测'
+  },
+  data: {
+    badge: '支柱二 + 三 · 数据课程与训练头', badgeCls: 'core',
+    title: '1.40T 两阶段课程 + 25% 稀疏 MTP-1',
+    meta: '零外部数据 · 支柱二正交再省 ~-23% 总卡时 · MTP 推理 0 开销',
+    orig: 'Phase 1（439B）Math+Code 仅占 10%；Phase 2（960B，占 73.3% 卡时）按质量单调递增训满 100%。',
+    after: 'Phase 1 换 RegMix（Math+Code 提至 30.9%）；Phase 2 裁掉前 45% 只训 Tail-55% + 冻结路由 Soup；Tier 2 叠加 25% 稀疏 MTP-1。',
+    why: '<strong>为何能乘法叠加？</strong> 架构降的是「单步耗时」，数据课程降的是「同分所需 token 数」，两者相乘压至 11,343 H（-49.6%）。',
+    href: '#pillar2', linkText: '↓ 深入支柱二：RegMix 与 Phase-2 尾部截断'
+  }
+};
+
+let currentArchMode = 'diff';
+let currentComp = 'mlp';
+
+function renderInspector(compKey) {
+  currentComp = compKey;
+  const c = ARCH_COMPONENTS[compKey];
+  document.querySelectorAll('#inspTabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.comp === compKey);
+  });
+  const box = document.getElementById('archInspector');
+  box.innerHTML = `
+    <span class="insp-badge ${c.badgeCls}">${c.badge}</span>
+    <div class="insp-title">${c.title}</div>
+    <div class="insp-meta">${c.meta}</div>
+    <div class="insp-diff">
+      <div class="insp-row"><span class="lbl">原版 Puro-2B</span>${c.orig}</div>
+      <div class="insp-row after ${c.badgeCls}"><span class="lbl">我们的改动 / 策略</span>${c.after}</div>
+    </div>
+    <div class="insp-why">${c.why}</div>
+    <a class="insp-link" href="${c.href}">${c.linkText}</a>
+  `;
+}
+
+function drawArchBlueprint(mode) {
+  currentArchMode = mode;
+  const isDiff = mode === 'diff';
+  const svg = document.getElementById('figArchBlueprint');
+  svg.innerHTML = '';
+
+  // Defs for crisp arrowheads
+  const defs = el('defs');
+  const mk = (id, color) => {
+    const m = el('marker', { id, viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 5.5, markerHeight: 5.5, orient: 'auto' });
+    m.appendChild(el('path', { d: 'M0,1 L7,4 L0,7 Z', fill: color }));
+    return m;
+  };
+  defs.appendChild(mk('arrInk', '#475569'));
+  defs.appendChild(mk('arrRed', '#1D4ED8'));
+  svg.appendChild(defs);
+
+  const bx = 84, bw = 342, cx = bx + bw / 2; // cx = 255
+  const rx = 450, rw = 142;
+
+  function drawArrow(y1, y2, color = '#475569', marker = 'url(#arrInk)') {
+    svg.appendChild(el('line', { x1: cx, y1, x2: cx, y2, stroke: color, 'stroke-width': 1.4, 'marker-end': marker }));
+  }
+
+  function makeNode(key, y, h, style, lines, badgeLines) {
+    const g = el('g', { class: 'arch-node', 'data-comp': key });
+    const isSel = currentComp === key;
+    const strokeW = isSel ? 2.2 : style.sw;
+    const strokeCol = isSel ? (style.selStroke || '#18181B') : style.stroke;
+
+    g.appendChild(el('rect', {
+      class: 'node-box', x: bx, y, width: bw, height: h, rx: 3,
+      fill: style.fill, stroke: strokeCol, 'stroke-width': strokeW
+    }));
+
+    // Left accent bar if selected or core modified
+    if (style.accent) {
+      g.appendChild(el('rect', { x: bx, y, width: 4.5, height: h, rx: 1.5, fill: style.accent }));
+    }
+
+    lines.forEach(ln => {
+      g.appendChild(el('text', {
+        x: cx, y: ln.y, 'text-anchor': 'middle',
+        'font-size': ln.size, 'font-weight': ln.w || 500,
+        fill: ln.fill, class: ln.mono ? 'svg-mono' : 'svg-label'
+      }, ln.text));
+    });
+
+    // Right status badge + dashed leader line
+    if (badgeLines) {
+      const by = y + (h - badgeLines.h) / 2;
+      g.appendChild(el('line', {
+        x1: bx + bw + 2, y1: y + h / 2, x2: rx - 2, y2: y + h / 2,
+        stroke: badgeLines.border, 'stroke-width': 1, 'stroke-dasharray': '2,2'
+      }));
+      g.appendChild(el('rect', {
+        x: rx, y: by, width: rw, height: badgeLines.h, rx: 2.5,
+        fill: badgeLines.bg, stroke: badgeLines.border, 'stroke-width': 1
+      }));
+      badgeLines.texts.forEach(bt => {
+        g.appendChild(el('text', {
+          x: rx + rw / 2, y: by + bt.dy, 'text-anchor': 'middle',
+          'font-size': bt.size, 'font-weight': bt.w || 600,
+          fill: bt.fill, class: bt.mono ? 'svg-mono' : 'svg-label'
+        }, bt.text));
+      });
+    }
+
+    g.addEventListener('click', () => {
+      renderInspector(key);
+      drawArchBlueprint(currentArchMode);
+    });
+    svg.appendChild(g);
+  }
+
+  // 1. Input pill
+  svg.appendChild(el('rect', { x: cx - 102, y: 10, width: 204, height: 22, rx: 11, fill: '#F3EFE7', stroke: '#C9C1B0' }));
+  svg.appendChild(el('text', { x: cx, y: 24.5, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#3F3F46', class: 'svg-mono' }, '输入 Token IDs (seq = 4,096)'));
+  drawArrow(32, 43);
+
+  // 2. Embedding
+  makeNode('emb', 44, 46,
+    { fill: '#FFFFFF', stroke: '#CBD5E1', sw: 1.1, selStroke: '#475569' },
+    [
+      { y: 63, size: 12.5, w: 700, fill: '#18181B', text: 'Token Embedding（词嵌入层）' },
+      { y: 80, size: 10.5, fill: '#6B6860', mono: true, text: '151,936 × 2048 · 311M 参数 (Untied)' }
+    ],
+    {
+      h: 32, bg: '#F8FAFC', border: '#CBD5E1',
+      texts: [
+        { dy: 14, size: 10.5, w: 700, fill: '#475569', text: isDiff ? '保持原版' : '0% FLOPs' },
+        { dy: 26, size: 9.2, w: 500, fill: '#64748B', mono: true, text: isDiff ? 'Tier2 旁路 Engram' : '查表 · 无矩阵乘' }
+      ]
+    }
+  );
+  drawArrow(90, 103);
+
+  // 3. Outer x28 Transformer Container
+  svg.appendChild(el('rect', {
+    x: 24, y: 104, width: 414, height: 234, rx: 4,
+    fill: isDiff ? '#FDFCFA' : '#FAF8F4', stroke: '#C9C1B0', 'stroke-width': 1.2, 'stroke-dasharray': '5,3'
+  }));
+  svg.appendChild(el('text', { x: 34, y: 120, 'font-size': 11, 'font-weight': 700, fill: '#3F3F46', class: 'svg-mono' }, '× 28 层 Transformer Block（L0 ~ L27 逐层堆叠）'));
+
+  // Residual skip 1 (around Attention)
+  svg.appendChild(el('path', { d: `M ${cx} 127 L 46 127 L 46 216 L ${cx - 10} 216`, fill: 'none', stroke: '#94A3B8', 'stroke-width': 1.2, 'marker-end': 'url(#arrInk)' }));
+  svg.appendChild(el('text', { x: 38, y: 173, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#94A3B8', transform: 'rotate(-90 38 173)', class: 'svg-mono' }, 'Residual'));
+
+  // Node: Attention (kept intact after True-2B SWA pruning!)
+  makeNode('attn', 134, 68,
+    { fill: '#FFFFFF', stroke: '#94A3B8', sw: 1.2, selStroke: '#475569' },
+    isDiff
+      ? [
+          { y: 153, size: 12.5, w: 700, fill: '#18181B', text: 'RMSNorm + Full Attention 子层（保持原版）' },
+          { y: 171, size: 10.5, fill: '#3F3F46', mono: true, text: '28/28 全长度 4096 · GQA 16:8 (kv=128)' },
+          { y: 189, size: 10, fill: '#6B6860', text: '曾测 3:1 SWA+GQA4，真 2B 吐回 -0.44pp 已果断剪枝' }
+        ]
+      : [
+          { y: 153, size: 12.5, w: 700, fill: '#18181B', text: 'RMSNorm + Full Attention 子层' },
+          { y: 171, size: 10.5, fill: '#3F3F46', mono: true, text: '28/28 全长度 4096 · GQA 16:8 (kv=128)' },
+          { y: 189, size: 10, fill: '#6B6860', text: 'Blockwise FP8 · 占全网 30.03% FLOPs' }
+        ],
+    isDiff
+      ? {
+          h: 38, bg: '#F8FAFC', border: '#CBD5E1',
+          texts: [
+            { dy: 16, size: 10.5, w: 700, fill: '#475569', text: '保持全注意原版' },
+            { dy: 30, size: 9.2, w: 500, fill: '#64748B', text: '已剪枝 SWA (-0.44pp)' }
+          ]
+        }
+      : {
+          h: 34, bg: '#F8FAFC', border: '#CBD5E1',
+          texts: [
+            { dy: 14.5, size: 11, w: 700, fill: '#475569', mono: true, text: '30.0% FLOPs' },
+            { dy: 27, size: 9.2, w: 500, fill: '#64748B', text: '原版全注意力' }
+          ]
+        }
+  );
+
+  // Residual + circle 1
+  svg.appendChild(el('line', { x1: cx, y1: 202, x2: cx, y2: 208, stroke: '#475569', 'stroke-width': 1.4 }));
+  svg.appendChild(el('circle', { cx, cy: 216, r: 8, fill: '#FFFFFF', stroke: '#64748B', 'stroke-width': 1.2 }));
+  svg.appendChild(el('text', { x: cx, y: 220, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#475569', class: 'svg-mono' }, '+'));
+  drawArrow(224, 236);
+
+  // Residual skip 2 (around MLP)
+  svg.appendChild(el('path', { d: `M ${cx} 229 L 46 229 L 46 322 L ${cx - 10} 322`, fill: 'none', stroke: '#94A3B8', 'stroke-width': 1.2, 'marker-end': 'url(#arrInk)' }));
+
+  // Node: MLP / FFN (THE HERO SURGERY BLOCK!)
+  makeNode('mlp', 237, 72,
+    isDiff
+      ? { fill: '#EFF6FF', stroke: '#1D4ED8', sw: 1.8, accent: '#1D4ED8', selStroke: '#1E3A8A' }
+      : { fill: '#F1F5F9', stroke: '#475569', sw: 1.5, accent: '#475569', selStroke: '#18181B' },
+    isDiff
+      ? [
+          { y: 256, size: 12.8, w: 700, fill: '#1E3A8A', text: 'RMSNorm + FastGroupedMoE（核心改造）' },
+          { y: 275, size: 10.5, fill: '#18181B', mono: true, text: '16×768 选 k=3 (或 Shared+k2) · 37.5% 激活' },
+          { y: 294, size: 10, fill: '#1D4ED8', w: 600, text: '2× 总容量 · 单核 grouped_mm · MuonH 3D 球面锁' }
+        ]
+      : [
+          { y: 256, size: 12.8, w: 700, fill: '#18181B', text: 'RMSNorm + Dense SwiGLU MLP' },
+          { y: 275, size: 10.5, fill: '#3F3F46', mono: true, text: '2048 → 6144 → 2048 · 100% 全量激活' },
+          { y: 294, size: 10, fill: '#B91C1C', w: 600, text: '全网最大算力黑洞：独占 54.05% FLOPs' }
+        ],
+    isDiff
+      ? {
+          h: 44, bg: '#1D4ED8', border: '#1D4ED8',
+          texts: [
+            { dy: 17, size: 10.8, w: 700, fill: '#FFFFFF', text: '支柱一 · 核心主刀' },
+            { dy: 32, size: 9.5, w: 600, fill: '#DBEAFE', mono: true, text: '省 -33.8% MLP FLOPs' }
+          ]
+        }
+      : {
+          h: 40, bg: '#FEF2F2', border: '#FCA5A5',
+          texts: [
+            { dy: 16, size: 11, w: 700, fill: '#B91C1C', mono: true, text: '54.1% FLOPs' },
+            { dy: 30, size: 9.5, w: 600, fill: '#B91C1C', text: '最大算力瓶颈' }
+          ]
+        }
+  );
+
+  // Residual + circle 2
+  svg.appendChild(el('line', { x1: cx, y1: 309, x2: cx, y2: 314, stroke: '#475569', 'stroke-width': 1.4 }));
+  svg.appendChild(el('circle', { cx, cy: 322, r: 8, fill: '#FFFFFF', stroke: '#64748B', 'stroke-width': 1.2 }));
+  svg.appendChild(el('text', { x: cx, y: 326, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: '#475569', class: 'svg-mono' }, '+'));
+  drawArrow(330, 351);
+
+  // 4. Untied LM Head
+  makeNode('lm', 352, 52,
+    { fill: '#FFFFFF', stroke: isDiff ? '#64748B' : '#94A3B8', sw: 1.2, accent: isDiff ? '#64748B' : null, selStroke: '#18181B' },
+    [
+      { y: 371, size: 12.2, w: 700, fill: '#18181B', text: 'Final RMSNorm + Untied LM Head（词表输出头）' },
+      { y: 389, size: 10.3, fill: '#6B6860', mono: true, text: '2048 → 151,936 · 311M · 15.92% FLOPs' }
+    ],
+    isDiff
+      ? {
+          h: 38, bg: '#F1F5F9', border: '#64748B',
+          texts: [
+            { dy: 16, size: 10.5, w: 700, fill: '#334155', text: '刻意锁定 BF16' },
+            { dy: 30, size: 9.2, w: 500, fill: '#B91C1C', text: '实证 FP8 必炸梯度' }
+          ]
+        }
+      : {
+          h: 34, bg: '#F8FAFC', border: '#CBD5E1',
+          texts: [
+            { dy: 14.5, size: 11, w: 700, fill: '#475569', mono: true, text: '15.9% FLOPs' },
+            { dy: 27, size: 9.2, w: 500, fill: '#64748B', text: '原版 BF16 输出' }
+          ]
+        }
+  );
+  drawArrow(404, 417);
+
+  // 5. Loss + Data Curriculum Bar
+  makeNode('data', 418, 40,
+    isDiff
+      ? { fill: '#F0F5FF', stroke: '#3B82F6', sw: 1.3, accent: '#3B82F6', selStroke: '#1D4ED8' }
+      : { fill: '#F8FAFC', stroke: '#94A3B8', sw: 1.1, selStroke: '#475569' },
+    isDiff
+      ? [
+          { y: 434, size: 11, w: 700, fill: '#1E3A8A', text: 'Loss + 选配 25% 稀疏 MTP-1（推理 0 开销）' },
+          { y: 449, size: 9.8, fill: '#334155', mono: true, text: '支柱二数据：P1 RegMix + P2 Tail-55% + 冻结路由 Soup' }
+        ]
+      : [
+          { y: 434, size: 11, w: 700, fill: '#334155', text: 'Next-Token Loss · 官方两阶段 1.40T 数据' },
+          { y: 449, size: 9.8, fill: '#64748B', mono: true, text: 'MuonH + Blockwise FP8 · 439B P1 + 960B P2' }
+        ],
+    isDiff
+      ? {
+          h: 34, bg: '#EFF6FF', border: '#93C5FD',
+          texts: [
+            { dy: 14.5, size: 10.5, w: 700, fill: '#1D4ED8', text: '支柱二 + 三' },
+            { dy: 27, size: 9.2, w: 600, fill: '#1E3A8A', mono: true, text: '总省 -49.6%+' }
+          ]
+        }
+      : {
+          h: 34, bg: '#F8FAFC', border: '#CBD5E1',
+          texts: [
+            { dy: 14.5, size: 10.5, w: 700, fill: '#475569', mono: true, text: '22,514 GPU-h' },
+            { dy: 27, size: 9.2, w: 500, fill: '#64748B', text: '57.81% 靶心' }
+          ]
+        }
+  );
+}
+
+function drawLayerStrip(mode) {
+  const isDiff = mode === 'diff';
+  const svg = document.getElementById('figLayerStrip');
+  svg.innerHTML = '';
+
+  const tagEl = document.getElementById('layerStripTag');
+  tagEl.textContent = isDiff ? '7 | 8 | 8 | 5 (<32 GB)' : '9 | 9 | 9 | 1 (原版)';
+  tagEl.classList.toggle('warn', !isDiff);
+
+  const legEl = document.getElementById('layerStripLegend');
+  legEl.innerHTML = isDiff
+    ? '<span><i class="legend-dot" style="background:#1D4ED8"></i>全注意 + FastGroupedMoE (28层满血)</span> &nbsp; ' +
+      '<span><i class="legend-dot" style="background:#1E3A8A;border-radius:50%"></i>L2/14 选配 Engram</span>'
+    : '<span><i class="legend-dot" style="background:#64748B"></i>原版全注意 + Dense MLP (28层)</span>';
+
+  const stages = isDiff
+    ? [
+        { name: 'GPU 0 · E + 7层 (29.8G)', layers: [0,1,2,3,4,5,6] },
+        { name: 'GPU 1 · 8层', layers: [7,8,9,10,11,12,13,14] },
+        { name: 'GPU 2 · 8层', layers: [15,16,17,18,19,20,21,22] },
+        { name: 'GPU 3 · 5层 + LM', layers: [23,24,25,26,27] }
+      ]
+    : [
+        { name: 'GPU 0 · E + 9层 (31.5G Dense / 36.8G MoE OOM)', layers: [0,1,2,3,4,5,6,7,8] },
+        { name: 'GPU 1 · 9层', layers: [9,10,11,12,13,14,15,16,17] },
+        { name: 'GPU 2 · 9层', layers: [18,19,20,21,22,23,24,25,26] },
+        { name: 'GPU 3 · 1层+LM', layers: [27] }
+      ];
+
+  const tileW = 28.5, tileGap = 2.8, stageGap = 22;
+  let curX = 4.4;
+  const tileY = 16, tileH = 30;
+
+  stages.forEach((st, si) => {
+    const stStart = curX;
+    st.layers.forEach(l => {
+      const isGlobal = (l % 4 === 3);
+      const isEngram = (l === 2 || l === 14);
+      const fill = isDiff ? '#1D4ED8' : (si === 0 ? '#475569' : '#94A3B8');
+      const op = isDiff ? (si % 2 === 0 ? 0.90 : 0.76) : (si === 0 ? 0.90 : 0.74);
+      svg.appendChild(el('rect', { x: curX, y: tileY, width: tileW, height: tileH, rx: 2.5, fill, opacity: op }));
+      if (isDiff && isEngram) {
+        svg.appendChild(el('circle', { cx: curX + tileW / 2, cy: 7.5, r: 3.5, fill: '#1E3A8A' }));
+      }
+      svg.appendChild(el('text', {
+        x: curX + tileW / 2, y: tileY + 19, 'text-anchor': 'middle',
+        'font-size': 9.5, 'font-weight': 600, fill: '#FFFFFF', class: 'svg-mono'
+      }, 'L' + l));
+      curX += tileW + tileGap;
+    });
+    const stEnd = curX - tileGap;
+    const mid = (stStart + stEnd) / 2;
+
+    const bCol = (!isDiff && si === 0) ? '#B91C1C' : '#94A3B8';
+    svg.appendChild(el('path', { d: `M ${stStart} 51 L ${stStart} 56 L ${stEnd} 56 L ${stEnd} 51`, fill: 'none', stroke: bCol, 'stroke-width': 1.3 }));
+    const labelX = (si === 3 && !isDiff) ? Math.min(mid, 892) : mid;
+    svg.appendChild(el('text', {
+      x: labelX, y: 73, 'text-anchor': 'middle', 'font-size': 10.5,
+      'font-weight': (!isDiff && si === 0) ? 700 : 600,
+      fill: (!isDiff && si === 0) ? '#B91C1C' : '#3F3F46', class: 'svg-mono'
+    }, st.name));
+
+    curX += stageGap;
+  });
+
+  svg.style.cursor = 'pointer';
+  svg.onclick = () => {
+    renderInspector('pp');
+    drawArchBlueprint(currentArchMode);
+  };
+}
+
+document.querySelectorAll('#archModeToggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#archModeToggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    drawArchBlueprint(btn.dataset.arch);
+    drawLayerStrip(btn.dataset.arch);
+  });
+});
+
+document.querySelectorAll('#inspTabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    renderInspector(btn.dataset.comp);
+    drawArchBlueprint(currentArchMode);
+  });
+});
+
+// === FIGURE 3: Dense vs FastGroupedMoE Architecture ===
+function drawMoeArch(mode) {
+  const svg = document.getElementById('figMoeArch');
+  svg.innerHTML = '';
+
+  // Left: FLOPs breakdown bar
+  svg.appendChild(el('text', { x: 24, y: 24, 'font-size': 12, 'font-weight': 600, fill: '#18181B', class: 'svg-label' }, '每 Token 计算量构成（Puro-2B, seq=4096）'));
+  const barX = 24, barY = 38, barW = 290, barH = 34;
+  const attnW = barW * 0.3003;
+  const lmW = barW * 0.1592;
+  const mlpFullW = barW * 0.5405;
+  const mlpCurW = mode === 'dense' ? mlpFullW : mlpFullW * 0.375;
+
+  svg.appendChild(el('rect', { x: barX, y: barY, width: attnW, height: barH, fill: '#64748B' }));
+  svg.appendChild(el('text', { x: barX + attnW / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#fff', class: 'svg-mono' }, 'Attn 30%'));
+
+  svg.appendChild(el('rect', { x: barX + attnW, y: barY, width: lmW, height: barH, fill: '#94A3B8' }));
+  svg.appendChild(el('text', { x: barX + attnW + lmW / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10, fill: '#fff', class: 'svg-mono' }, 'LM 16%'));
+
+  // Ghost full MLP outline
+  svg.appendChild(el('rect', { x: barX + attnW + lmW, y: barY, width: mlpFullW, height: barH, fill: '#EFF6FF', stroke: '#1D4ED8', 'stroke-dasharray': '3,3' }));
+  // Active MLP bar
+  svg.appendChild(el('rect', { x: barX + attnW + lmW, y: barY, width: mlpCurW, height: barH, fill: mode === 'dense' ? '#475569' : '#1D4ED8' }));
+  svg.appendChild(el('text', { x: barX + attnW + lmW + mlpCurW / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#fff', 'font-weight': 600, class: 'svg-mono' }, mode === 'dense' ? 'Dense MLP 54%' : '20%'));
+
+  if (mode === 'moe') {
+    svg.appendChild(el('text', { x: barX + attnW + lmW + mlpCurW + (mlpFullW - mlpCurW) / 2, y: barY + 21, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#1D4ED8', 'font-weight': 600, class: 'svg-mono' }, '省 -33.8%'));
+  }
+
+  // Metrics summary on left below bar
+  const stats = mode === 'dense'
+    ? [
+        ['激活参数 / 总参数', '2.0B / 2.0B (100%)'],
+        ['MLP 矩阵宽度', '单块 6,144 (全量相乘)'],
+        ['单步耗时（4×H100）', '10.80 s/it (基线 1.00×)'],
+        ['真 2B 官方 15 基准', '34.54% (MC-4: 10.87%)']
+      ]
+    : [
+        ['激活参数 / 总参数', '1.45B / 3.09B (2× 容量)'],
+        ['MLP 专家拓扑', '16×768 选 top-3 (单核 GEMM)'],
+        ['单步耗时（4×H100）', '9.65 s/it (真实快 -10.6%)'],
+        ['真 2B 官方 15 基准', '35.10% (+0.56pp · HE +5.49pp)']
+      ];
+
+  stats.forEach((st, idx) => {
+    const sy = 104 + idx * 38;
+    svg.appendChild(el('line', { x1: 24, y1: sy - 12, x2: 314, y2: sy - 12, stroke: '#EFECE4' }));
+    svg.appendChild(el('text', { x: 24, y: sy + 4, 'font-size': 12, fill: '#6B6860', class: 'svg-label' }, st[0]));
+    svg.appendChild(el('text', { x: 314, y: sy + 4, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 600, fill: mode === 'moe' && idx >= 2 ? '#1D4ED8' : '#18181B', class: 'svg-mono' }, st[1]));
+  });
+
+  // Divider
+  svg.appendChild(el('line', { x1: 348, y1: 18, x2: 348, y2: 262, stroke: '#E4DFD3' }));
+
+  // Right: Visual routing diagram
+  const rx = 380;
+  svg.appendChild(el('text', { x: rx, y: 24, 'font-size': 12, 'font-weight': 600, fill: '#18181B', class: 'svg-label' },
+    mode === 'dense' ? '原始 Dense FFN：每个 Token 被迫点亮整张 6144 宽矩阵' : 'FastGroupedMoE：融合 Triton 路由 + 单核 grouped_mm 仅点亮 3/16 专家'));
+
+  // Token input box
+  svg.appendChild(el('rect', { x: rx, y: 118, width: 92, height: 48, rx: 3, fill: '#FAF8F4', stroke: '#18181B', 'stroke-width': 1.2 }));
+  svg.appendChild(el('text', { x: rx + 46, y: 139, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 600, fill: '#18181B', class: 'svg-label' }, '输入 Token'));
+  svg.appendChild(el('text', { x: rx + 46, y: 155, 'text-anchor': 'middle', 'font-size': 10, fill: '#6B6860', class: 'svg-mono' }, 'h ∈ R^2048'));
+
+  if (mode === 'dense') {
+    // Arrow to giant monolithic FFN
+    svg.appendChild(el('line', { x1: rx + 92, y1: 142, x2: rx + 185, y2: 142, stroke: '#475569', 'stroke-width': 2 }));
+    svg.appendChild(el('rect', { x: rx + 185, y: 48, width: 240, height: 188, rx: 3, fill: '#475569', opacity: 0.9 }));
+    svg.appendChild(el('text', { x: rx + 305, y: 126, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#fff', class: 'svg-label' }, 'Dense SwiGLU MLP'));
+    svg.appendChild(el('text', { x: rx + 305, y: 150, 'text-anchor': 'middle', 'font-size': 12, fill: '#E2E8F0', class: 'svg-mono' }, 'hidden 2048 → 6144 → 2048'));
+    svg.appendChild(el('text', { x: rx + 305, y: 174, 'text-anchor': 'middle', 'font-size': 11, fill: '#CBD5E1', class: 'svg-label' }, '100% 权重每次全部读写计算'));
+
+    svg.appendChild(el('line', { x1: rx + 425, y1: 142, x2: rx + 490, y2: 142, stroke: '#475569', 'stroke-width': 2 }));
+    svg.appendChild(el('rect', { x: rx + 490, y: 118, width: 86, height: 48, rx: 3, fill: '#FAF8F4', stroke: '#18181B', 'stroke-width': 1.2 }));
+    svg.appendChild(el('text', { x: rx + 533, y: 146, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 600, fill: '#18181B', class: 'svg-label' }, '输出残差'));
+  } else {
+    // Router diamond/box
+    svg.appendChild(el('line', { x1: rx + 92, y1: 142, x2: rx + 130, y2: 142, stroke: '#18181B', 'stroke-width': 1.4 }));
+    svg.appendChild(el('rect', { x: rx + 130, y: 112, width: 92, height: 60, rx: 3, fill: '#EFF6FF', stroke: '#1D4ED8', 'stroke-width': 1.3 }));
+    svg.appendChild(el('text', { x: rx + 176, y: 135, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#1E3A8A', class: 'svg-label' }, 'Triton 路由'));
+    svg.appendChild(el('text', { x: rx + 176, y: 151, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#1D4ED8', class: 'svg-mono' }, 'Sigmoid+Bias'));
+    svg.appendChild(el('text', { x: rx + 176, y: 164, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#1D4ED8', class: 'svg-mono' }, 'scale = 2.5'));
+
+    // 16 experts grid (2 cols x 8 rows) — draw routing curves first, then boxes cleanly on top
+    const activeSet = new Set([2, 7, 13]);
+    const exStart = rx + 266;
+    for (let e = 0; e < 16; e++) {
+      if (!activeSet.has(e)) continue;
+      const col = e % 2, row = Math.floor(e / 2);
+      const ex = exStart + col * 86, ey = 46 + row * 26;
+      svg.appendChild(el('path', {
+        d: `M ${rx + 222} 142 C ${rx + 245} 142, ${ex - 16} ${ey + 10}, ${ex} ${ey + 10}`,
+        fill: 'none', stroke: '#1D4ED8', 'stroke-width': 1.8
+      }));
+      svg.appendChild(el('path', {
+        d: `M ${ex + 74} ${ey + 10} C ${ex + 96} ${ey + 10}, ${rx + 468} 142, ${rx + 490} 142`,
+        fill: 'none', stroke: '#60A5FA', 'stroke-width': 1.5
+      }));
+    }
+    for (let e = 0; e < 16; e++) {
+      const col = e % 2, row = Math.floor(e / 2);
+      const ex = exStart + col * 86, ey = 46 + row * 26;
+      const on = activeSet.has(e);
+      svg.appendChild(el('rect', {
+        x: ex, y: ey, width: 74, height: 20, rx: 2,
+        fill: on ? '#1D4ED8' : '#F3F1EA',
+        stroke: on ? '#1D4ED8' : '#DCD7CA',
+        'stroke-width': 1
+      }));
+      svg.appendChild(el('text', {
+        x: ex + 37, y: ey + 13.5, 'text-anchor': 'middle', 'font-size': 9.5,
+        fill: on ? '#fff' : '#9E998E', 'font-weight': on ? 600 : 400, class: 'svg-mono'
+      }, `E${e < 10 ? '0' + e : e} (768)`));
+    }
+
+    svg.appendChild(el('rect', { x: rx + 490, y: 118, width: 86, height: 48, rx: 3, fill: '#EFF6FF', stroke: '#3B82F6', 'stroke-width': 1.3 }));
+    svg.appendChild(el('text', { x: rx + 533, y: 139, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600, fill: '#1E3A8A', class: 'svg-label' }, '加权聚合'));
+    svg.appendChild(el('text', { x: rx + 533, y: 155, 'text-anchor': 'middle', 'font-size': 9.5, fill: '#1D4ED8', class: 'svg-mono' }, '零同步归约'));
+  }
+}
+
+document.querySelectorAll('#moeToggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#moeToggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    drawMoeArch(btn.dataset.mode);
+  });
+});
+
+// === FIGURE 2b: Hyperball Sphere Drift ===
+(function drawHyperball() {
+  const svg = document.getElementById('figHyperball');
+  // Left circle: Broken 1.585x drift
+  const c1x = 115, cy = 108, R = 60;
+  svg.appendChild(el('circle', { cx: c1x, cy, r: R, fill: 'none', stroke: '#CBD5E1', 'stroke-dasharray': '4,3', 'stroke-width': 1.2 }));
+  svg.appendChild(el('text', { x: c1x, y: 20, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 600, fill: '#B91C1C', class: 'svg-label' }, '修前：专家范数自由漂移 (1.585×)'));
+  const drifts = [1.26, 0.80, 1.18, 0.86, 1.22, 0.92, 0.79, 1.15, 1.05, 0.84, 1.24, 0.90, 1.12, 0.82, 1.16, 0.96];
+  drifts.forEach((d, i) => {
+    const a = (i / 16) * Math.PI * 2;
+    const px = c1x + Math.cos(a) * R * d;
+    const py = cy + Math.sin(a) * R * d;
+    svg.appendChild(el('line', { x1: c1x, y1: cy, x2: px, y2: py, stroke: '#B91C1C', opacity: 0.30, 'stroke-width': 1 }));
+    svg.appendChild(el('circle', { cx: px, cy: py, r: 3.4, fill: '#B91C1C' }));
+  });
+  svg.appendChild(el('text', { x: c1x, y: 206, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#6B6860', class: 'svg-mono' }, 'max/min = 1.585× (std=0.357)'));
+
+  // Arrow between
+  svg.appendChild(el('text', { x: 230, y: cy + 5, 'text-anchor': 'middle', 'font-size': 18, fill: '#94A3B8' }, '→'));
+
+  // Right circle: Fixed 1.002x locked on sphere
+  const c2x = 345;
+  svg.appendChild(el('circle', { cx: c2x, cy, r: R, fill: '#EFF6FF', stroke: '#1D4ED8', 'stroke-width': 1.6 }));
+  svg.appendChild(el('text', { x: c2x, y: 20, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 600, fill: '#1D4ED8', class: 'svg-label' }, '修后：每专家锁死超球面 (1.002×)'));
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const rj = R * (0.998 + (i % 3) * 0.0015);
+    const px = c2x + Math.cos(a) * rj;
+    const py = cy + Math.sin(a) * rj;
+    svg.appendChild(el('line', { x1: c2x, y1: cy, x2: px, y2: py, stroke: '#1D4ED8', opacity: 0.25, 'stroke-width': 1 }));
+    svg.appendChild(el('circle', { cx: px, cy: py, r: 3.4, fill: '#1D4ED8' }));
+  }
+  svg.appendChild(el('text', { x: c2x, y: 206, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#1D4ED8', 'font-weight': 600, class: 'svg-mono' }, 'max/min = 1.002× (std≤0.002)'));
+})();
+
+// === FIGURE 2c: Cold-start Variance Recovery & 2B Win ===
+(function drawScale() {
+  const svg = document.getElementById('figScale');
+  const padL = 50, padR = 20, padT = 26, padB = 42;
+  const W = 460, H = 225, pw = W - padL - padR, ph = H - padT - padB;
+  const xOf = it => padL + (it / 300) * pw;
+  const yOf = gap => padT + ph * (1 - gap / 0.55);
+
+  [0, 0.2, 0.4].forEach(g => {
+    const y = yOf(g);
+    svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: g === 0 ? '#18181B' : '#EFECE4' }));
+    svg.appendChild(el('text', { x: padL - 7, y: y + 4, 'text-anchor': 'end', 'font-size': 10, fill: '#6B6860', class: 'svg-mono' }, '+' + g.toFixed(1)));
+  });
+  svg.appendChild(el('text', { x: padL, y: 16, 'font-size': 10.5, fill: '#6B6860', class: 'svg-label' }, '0.35B MoE 相对 Dense 验证损失差 (nats, 越低越好)'));
+
+  // Unscaled (scale=1.0) vs Scaled (scale=2.5) real Sprint #3 data
+  const s10 = [[50, 0.49], [100, 0.34], [150, 0.24], [200, 0.17], [300, 0.105]];
+  const s25 = [[50, 0.187], [100, 0.11], [150, 0.068], [200, 0.042], [300, 0.020]];
+  const pathOf = pts => pts.map((p, i) => (i === 0 ? 'M' : 'L') + xOf(p[0]).toFixed(1) + ',' + yOf(p[1]).toFixed(1)).join(' ');
+
+  svg.appendChild(el('path', { d: pathOf(s10), fill: 'none', stroke: '#94A3B8', 'stroke-width': 2.2, 'stroke-dasharray': '5,3' }));
+  svg.appendChild(el('path', { d: pathOf(s25), fill: 'none', stroke: '#1D4ED8', 'stroke-width': 2.6 }));
+
+  s10.forEach(p => svg.appendChild(el('circle', { cx: xOf(p[0]), cy: yOf(p[1]), r: 3.5, fill: '#94A3B8' })));
+  s25.forEach(p => svg.appendChild(el('circle', { cx: xOf(p[0]), cy: yOf(p[1]), r: 3.8, fill: '#1D4ED8' })));
+
+  // Annotation arrow at iter 50
+  svg.appendChild(el('line', { x1: xOf(50), y1: yOf(0.46), x2: xOf(50), y2: yOf(0.21), stroke: '#3B82F6', 'stroke-width': 1.5 }));
+  svg.appendChild(el('text', { x: xOf(58), y: yOf(0.35), 'font-size': 10.5, fill: '#1D4ED8', 'font-weight': 600, class: 'svg-mono' }, '-61.8% 冷启动坑'));
+
+  svg.appendChild(el('text', { x: 438, y: yOf(0.24), 'text-anchor': 'end', 'font-size': 10.5, fill: '#64748B', class: 'svg-mono' }, 'scale = 1.0 (默认)'));
+  svg.appendChild(el('text', { x: 438, y: yOf(0.085), 'text-anchor': 'end', 'font-size': 10.5, fill: '#1E3A8A', 'font-weight': 700, class: 'svg-mono' }, 'scale = 2.5 (-80.7% 终局差)'));
+
+  [50, 150, 300].forEach(it => {
+    svg.appendChild(el('text', { x: xOf(it), y: H - 14, 'text-anchor': 'middle', 'font-size': 10, fill: '#6B6860', class: 'svg-mono' }, 'iter ' + it));
+  });
+})();
+
+// === FIGURE 3a: RegMix Phase 1 Domain Shift ===
+(function drawRegmix() {
+  const svg = document.getElementById('figRegmix');
+  const rows = [
+    { name: 'Nemotron 网页与合成（高噪冗余）', off: 49.2, reg: 24.9, note: '大幅瘦身 -24.3 pp', color: '#475569' },
+    { name: 'Code + Nemotron Math-4plus（核心推理）', off: 10.0, reg: 30.9, note: '权重暴增 3.1×（epoch ≤ 2.44×）', color: '#1D4ED8' },
+    { name: '中文 / 百科 / 书籍与其他高质量语料', off: 38.1, reg: 43.2, note: '稳步增厚知识底座', color: '#3B82F6' },
+    { name: 'ArXiv 论文（零样本评测占比极低）', off: 2.7, reg: 1.0, note: '精准降权（epoch 0.31×）', color: '#94A3B8' }
+  ];
+  const labelW = 285, barMax = 420, startX = 295;
+  svg.appendChild(el('text', { x: startX, y: 20, 'font-size': 11, fill: '#6B6860', class: 'svg-mono' }, '灰条 = 官方原配 Phase 1  |  彩条 = RegMix-Puro15 最优配比'));
+
+  rows.forEach((r, i) => {
+    const y = 42 + i * 48;
+    svg.appendChild(el('text', { x: labelW, y: y + 19, 'text-anchor': 'end', 'font-size': 12.5, fill: '#18181B', 'font-weight': i === 1 ? 700 : 500, class: 'svg-label' }, r.name));
+    // Official bar
+    const wOff = (r.off / 55) * barMax;
+    svg.appendChild(el('rect', { x: startX, y: y, width: wOff, height: 13, rx: 1.5, fill: '#CBD5E1' }));
+    svg.appendChild(el('text', { x: startX + wOff + 6, y: y + 10.5, 'font-size': 10.5, fill: '#64748B', class: 'svg-mono' }, r.off.toFixed(1) + '%'));
+    // RegMix bar
+    const wReg = (r.reg / 55) * barMax;
+    svg.appendChild(el('rect', { x: startX, y: y + 16, width: wReg, height: 14, rx: 1.5, fill: r.color }));
+    svg.appendChild(el('text', { x: startX + wReg + 6, y: y + 27, 'font-size': 11, 'font-weight': 700, fill: r.color, class: 'svg-mono' }, r.reg.toFixed(1) + '%'));
+    // Note on right
+    svg.appendChild(el('text', { x: 780, y: y + 20, 'font-size': 11.5, fill: i === 1 ? '#1D4ED8' : '#6B6860', 'font-weight': i === 1 ? 600 : 400, class: 'svg-label' }, r.note));
+  });
+})();
+
+// === FIGURE 3b: Interactive Phase-2 Curriculum Explorer ===
+const CURR_INFO = {
+  dense100: {
+    startD: 0, endD: 10, uniform: false, score: 35.28, rk11: 42.65, mc4: 14.99, p2Pct: 100,
+    caption: '<strong>官方两阶段 Dense 100%（35.28%）：</strong> 完整跑完 D1→D10 全部 960B Phase-2 数据，烧掉 16,505 GPU 小时（占全流程 73.3%）。'
+  },
+  unif65: {
+    startD: 0, endD: 10, uniform: true, score: 35.57, rk11: 43.17, mc4: 14.69, p2Pct: 65,
+    caption: '<strong>MoE 均匀抽稀 65%（35.57%，+0.29 pp）：</strong> 覆盖 D1→D10 全段但按 65% 抽稀，省掉 35% Phase-2 算力就已反超 100% Dense（MBPP 26.85%）。'
+  },
+  tail55: {
+    startD: 4.5, endD: 10, uniform: false, score: 35.64, rk11: 43.62, mc4: 13.70, p2Pct: 55,
+    caption: '<strong>最优策略 · MoE 尾部截断 55%（35.64%，+0.36 pp vs 100% Dense）：</strong> 直接丢弃低质前 45%（D1–D4.5），把 55% 算力全部砸在高质后半段（D4.5–D10），<strong>少 45% Phase-2 算力却拿全场最高分。</strong>'
+  },
+  tail45: {
+    startD: 5.5, endD: 10, uniform: false, score: 35.43, rk11: 43.64, mc4: 12.86, p2Pct: 45,
+    caption: '<strong>MoE 尾部截断 45%（35.43%，+0.15 pp）：</strong> 仍击败 100% Dense 且 RK-11（43.64%）全场第一，但代码/数学开始轻微回落，精准锚定 <strong>55% 为帕累托最优拐点</strong>。'
+  }
+};
+
+function drawCurriculum(key) {
+  const svg = document.getElementById('figCurriculum');
+  svg.innerHTML = '';
+  const cur = CURR_INFO[key];
+  document.getElementById('currCaption').innerHTML = cur.caption;
+
+  // Left: 10-Decile quality ramp (D1..D10)
+  const lx = 36, ly = 36, lw = 510, lh = 165;
+  svg.appendChild(el('text', { x: lx, y: 20, 'font-size': 12, 'font-weight': 600, fill: '#18181B', class: 'svg-label' }, 'Phase-2 960B 十等分质量梯度（Math 占比 19.9% → 27.9% 单调爬升）'));
+
+  const mathRamp = [19.9, 20.6, 21.3, 22.1, 23.0, 24.0, 25.0, 26.0, 27.0, 27.9];
+  const bw = lw / 10 - 6;
+  mathRamp.forEach((m, i) => {
+    const x = lx + i * (lw / 10);
+    const bh = ((m - 15) / 15) * (lh - 20);
+    const y = ly + lh - bh;
+    const decCenter = i + 0.5;
+    const active = decCenter >= cur.startD && decCenter <= cur.endD;
+    const fill = active ? (key === 'dense100' ? '#64748B' : '#1D4ED8') : '#E7E4DC';
+    const op = active ? (cur.uniform ? 0.68 : 0.92) : 0.65;
+
+    svg.appendChild(el('rect', { x, y, width: bw, height: bh, rx: 2, fill, opacity: op }));
+    svg.appendChild(el('text', { x: x + bw / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 9.5, fill: active ? '#18181B' : '#9E998E', class: 'svg-mono' }, m.toFixed(0) + '%'));
+    svg.appendChild(el('text', { x: x + bw / 2, y: ly + lh + 16, 'text-anchor': 'middle', 'font-size': 10.5, fill: active ? '#18181B' : '#9E998E', 'font-weight': active ? 600 : 400, class: 'svg-mono' }, 'D' + (i + 1)));
+  });
+
+  // Cut bracket below
+  const cX1 = lx + (cur.startD / 10) * lw;
+  const cX2 = lx + (cur.endD / 10) * lw - 6;
+  svg.appendChild(el('line', { x1: cX1, y1: ly + lh + 28, x2: cX2, y2: ly + lh + 28, stroke: '#1D4ED8', 'stroke-width': 2.2 }));
+  svg.appendChild(el('text', { x: (cX1 + cX2) / 2, y: ly + lh + 44, 'text-anchor': 'middle', 'font-size': 11, fill: '#1D4ED8', 'font-weight': 600, class: 'svg-mono' },
+    cur.uniform ? '全段均匀抽稀 65% 算力' : (cur.startD > 0 ? `裁掉前 ${Math.round(cur.startD * 10)}% 低质前缀 · 仅训高质后 ${cur.p2Pct}%` : '完整训练 100% Phase-2')));
+
+  // Right: Real True-2B Official Puro-15 Bar Comparison
+  const rx = 590, rw = 360;
+  svg.appendChild(el('text', { x: rx, y: 20, 'font-size': 12, 'font-weight': 600, fill: '#18181B', class: 'svg-label' }, '真 2B 官方 15 基准实测对比（均分 %）'));
+
+  const bars = [
+    { k: 'dense100', lbl: 'Dense 100%', v: 35.28, c: '#475569' },
+    { k: 'tail45', lbl: 'MoE Tail-45%', v: 35.43, c: '#3B82F6' },
+    { k: 'unif65', lbl: 'MoE Unif-65%', v: 35.57, c: '#3B82F6' },
+    { k: 'tail55', lbl: 'MoE Tail-55%', v: 35.64, c: '#1E3A8A' }
+  ];
+  const minS = 34.8, maxS = 35.85;
+  bars.forEach((b, i) => {
+    const by = 48 + i * 44;
+    const isSel = b.k === key;
+    const bw2 = ((b.v - minS) / (maxS - minS)) * 220;
+    if (isSel) {
+      svg.appendChild(el('rect', { x: rx - 8, y: by - 6, width: rw + 10, height: 34, rx: 3, fill: '#EFF6FF', stroke: '#93C5FD', 'stroke-width': 1 }));
+    }
+    svg.appendChild(el('text', { x: rx + 96, y: by + 16, 'text-anchor': 'end', 'font-size': 11.5, fill: isSel ? '#18181B' : '#6B6860', 'font-weight': isSel ? 700 : 500, class: 'svg-mono' }, b.lbl));
+    svg.appendChild(el('rect', { x: rx + 106, y: by + 3, width: bw2, height: 17, rx: 2, fill: b.c, opacity: isSel ? 1 : 0.45 }));
+    svg.appendChild(el('text', { x: rx + 112 + bw2, y: by + 16, 'font-size': 11.5, 'font-weight': isSel ? 700 : 500, fill: isSel ? b.c : '#6B6860', class: 'svg-mono' }, b.v.toFixed(2) + '%'));
+  });
+}
+
+document.querySelectorAll('#currPills button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#currPills button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    drawCurriculum(btn.dataset.cur);
+  });
+});
+
+// === FIGURE 4a: 0.6B Frontier 4/4 Clean Sweep ===
+(function drawFrontier() {
+  const svg = document.getElementById('figFrontier');
+  const items = [
+    { name: 'Sprint #4 基线 (base_k3)', avg: 28.28, d: '对照', c: '#64748B', tag: 'Val P1 2.4633' },
+    { name: '+ 1/√D Block AttnRes', avg: 28.50, d: '+0.21 pp', c: '#475569', tag: '修坍塌后翻正' },
+    { name: '+ Compact GPU Engram', avg: 28.78, d: '+0.49 pp', c: '#3B82F6', tag: '仅 +3.6% 步时' },
+    { name: '+ Shared Dense + k=2', avg: 28.98, d: '+0.70 pp', c: '#2563EB', tag: '显存低于 k=3' },
+    { name: '+ Native MTP-1 (0% 推理)', avg: 29.13, d: '+0.85 pp', c: '#1D4ED8', tag: '单项冠军' },
+    { name: '三冠合体 Puro-Next', avg: 29.07, d: 'MC-4 3.46% #1', c: '#1E3A8A', tag: 'P1 2.4469 (-0.0164)' }
+  ];
+  const minV = 27.9, maxV = 29.4;
+  const x0 = 188, maxW = 240;
+
+  items.forEach((it, i) => {
+    const y = 20 + i * 41;
+    const w = ((it.avg - minV) / (maxV - minV)) * maxW;
+    svg.appendChild(el('text', { x: x0 - 10, y: y + 16, 'text-anchor': 'end', 'font-size': 11.5, fill: i >= 4 ? '#18181B' : '#3F3F46', 'font-weight': i >= 4 ? 700 : 500, class: 'svg-label' }, it.name));
+    svg.appendChild(el('rect', { x: x0, y: y + 3, width: w, height: 18, rx: 2, fill: it.c, opacity: i === 5 ? 0.96 : 0.85 }));
+    svg.appendChild(el('text', { x: x0 + w + 7, y: y + 16, 'font-size': 11.5, 'font-weight': 700, fill: it.c, class: 'svg-mono' }, it.avg.toFixed(2) + '%'));
+    svg.appendChild(el('text', { x: 534, y: y + 16, 'text-anchor': 'end', 'font-size': 10, fill: '#6B6860', class: 'svg-mono' }, it.d));
+  });
+})();
+
+// === FIGURE 4b: Interactive Subsampled MTP-1 ===
+function drawSubMtp(mode) {
+  // Update token stream highlighting
+  const toks = document.querySelectorAll('#tokenStream .tok');
+  toks.forEach(t => {
+    t.classList.remove('dimmed', 'all-on');
+    if (mode === 'full') {
+      t.classList.add('all-on');
+    } else {
+      if (t.classList.contains('easy')) t.classList.add('dimmed');
+    }
+  });
+
+  const svg = document.getElementById('figSubMtp');
+  svg.innerHTML = '';
+  const rows = [
+    { lbl: '0.6B MTP 步时税', full: 29.5, sub: 10.4, unit: '%', note: '-64.7%', maxV: 60 },
+    { lbl: '2B 跨机 MTP 税', full: 53.2, sub: 27.3, unit: '%', note: '-48.7%', maxV: 60 },
+    { lbl: '2B 跨机 PP=4 显存', full: 32.75, sub: 31.15, unit: 'G', note: '<32G!', maxV: 38 }
+  ];
+  rows.forEach((r, i) => {
+    const y = 14 + i * 45;
+    svg.appendChild(el('text', { x: 118, y: y + 17, 'text-anchor': 'end', 'font-size': 10.8, fill: '#3F3F46', class: 'svg-label' }, r.lbl));
+    const wFull = (r.full / r.maxV) * 185;
+    const wSub = (r.sub / r.maxV) * 185;
+    // Full bar (warn rust if > 32 GB OOM on row 2)
+    const fullColor = (i === 2 && mode === 'full') ? '#B91C1C' : (mode === 'full' ? '#475569' : '#CBD5E1');
+    svg.appendChild(el('rect', { x: 126, y: y, width: wFull, height: 11, rx: 1.5, fill: fullColor }));
+    svg.appendChild(el('text', { x: 132 + wFull, y: y + 9.5, 'font-size': 9.4, fill: i === 2 ? '#B91C1C' : '#64748B', class: 'svg-mono' }, (i < 2 ? '+' : '') + r.full + r.unit + (i === 2 ? ' OOM' : '')));
+    // Sub bar
+    svg.appendChild(el('rect', { x: 126, y: y + 14, width: wSub, height: 12, rx: 1.5, fill: mode === 'sub' ? '#1D4ED8' : '#93C5FD' }));
+    svg.appendChild(el('text', { x: 132 + wSub, y: y + 24, 'font-size': 9.8, 'font-weight': 700, fill: '#1D4ED8', class: 'svg-mono' }, (i < 2 ? '+' : '') + r.sub + r.unit + ' (' + r.note + ')'));
+  });
+}
+
+document.querySelectorAll('#mtpToggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#mtpToggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    drawSubMtp(btn.dataset.mtp);
+  });
+});
+
+// === FIGURE 6a: 96-GPU (12 Nodes x 8 GPUs) PP=4 vs PP=2 Topology & Comm Breakdown ===
+(function drawCluster96() {
+  const svg = document.getElementById('figCluster96');
+  if (!svg) return;
+  svg.innerHTML = '';
+
+  const defs = el('defs');
+  const mk = (id, color) => {
+    const m = el('marker', { id, viewBox: '0 0 8 8', refX: 6.5, refY: 4, markerWidth: 5, markerHeight: 5, orient: 'auto' });
+    m.appendChild(el('path', { d: 'M0,1 L7,4 L0,7 Z', fill: color }));
+    return m;
+  };
+  defs.appendChild(mk('arrBlue6', '#1D4ED8'));
+  defs.appendChild(mk('arrSlate6', '#64748B'));
+  svg.appendChild(defs);
+
+  // Center subtle divider + VS pill
+  svg.appendChild(el('line', { x1: 490, y1: 12, x2: 490, y2: 316, stroke: '#E4E1D8', 'stroke-width': 1, 'stroke-dasharray': '4,3' }));
+  svg.appendChild(el('rect', { x: 476, y: 78, width: 28, height: 20, rx: 10, fill: '#FAF9F5', stroke: '#CCC7BA' }));
+  svg.appendChild(el('text', { x: 490, y: 92, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#6B6860', class: 'svg-mono' }, 'VS'));
+
+  // Helper to render metric rows symmetrically on both sides
+  function drawMetricRows(x0, w, rows) {
+    rows.forEach((r, i) => {
+      const y = 204 + i * 29;
+      if (i > 0) svg.appendChild(el('line', { x1: x0, y1: y - 14, x2: x0 + w, y2: y - 14, stroke: '#EFECE4' }));
+      if (r.bg) svg.appendChild(el('rect', { x: x0 - 4, y: y - 12, width: w + 8, height: 24, rx: 2, fill: r.bg }));
+      svg.appendChild(el('text', { x: x0 + 2, y: y + 4, 'font-size': 11.2, fill: '#6B6860', class: 'svg-label' }, r.k));
+      svg.appendChild(el('text', { x: x0 + w - 2, y: y + 4, 'text-anchor': 'end', 'font-size': 11.2, 'font-weight': r.bold ? 700 : 500, fill: r.c || '#18181B', class: 'svg-mono' }, r.v));
+    });
+  }
+
+  // ===== LEFT HALF: PP=4, DP=24 (Recommended) =====
+  svg.appendChild(el('text', { x: 18, y: 20, 'font-size': 12.5, 'font-weight': 700, fill: '#1E3A8A', class: 'svg-label' }, 'PP=4, DP=24（推荐稳态 · 12 机 × 8 卡 = 96 卡）'));
+
+  // Single 8-GPU Node Box
+  svg.appendChild(el('rect', { x: 18, y: 31, width: 448, height: 116, rx: 4, fill: '#F8FAFC', stroke: '#BFDBFE', 'stroke-width': 1.2 }));
+  svg.appendChild(el('text', { x: 30, y: 48, 'font-size': 10.5, 'font-weight': 600, fill: '#1E3A8A', class: 'svg-label' }, '单台机器内部（8×5090，无 NVLink 走 PCIe）— 通信① 流水线 PP 关在机内'));
+
+  const pp4Labels = [
+    ['G0: E+7层', 'G1: 8层', 'G2: 8层', 'G3: 5层+LM'],
+    ['G4: E+7层', 'G5: 8层', 'G6: 8层', 'G7: 5层+LM']
+  ];
+  pp4Labels.forEach((row, ri) => {
+    const ry = 58 + ri * 34;
+    row.forEach((lbl, ci) => {
+      const gx = 30 + ci * 106;
+      svg.appendChild(el('rect', { x: gx, y: ry, width: 88, height: 26, rx: 2.5, fill: ci === 0 ? '#1D4ED8' : '#3B82F6', opacity: ri === 0 ? 0.94 : 0.78 }));
+      svg.appendChild(el('text', { x: gx + 44, y: ry + 16.5, 'text-anchor': 'middle', 'font-size': 9.8, 'font-weight': 600, fill: '#FFFFFF', class: 'svg-mono' }, lbl));
+      if (ci < 3) {
+        svg.appendChild(el('line', { x1: gx + 89, y1: ry + 13, x2: gx + 104, y2: ry + 13, stroke: '#1D4ED8', 'stroke-width': 1.3, 'marker-end': 'url(#arrBlue6)' }));
+      }
+    });
+  });
+  svg.appendChild(el('text', { x: 242, y: 138, 'text-anchor': 'middle', 'font-size': 10, fill: '#475569', class: 'svg-mono' }, '1 台机放 2 条完整流水线（0 跨机 P2P） · 每卡仅背 7~8 层 (0.77B)'));
+
+  // Downward DP arrows to inter-node band
+  [74, 180, 286, 392].forEach(ax => {
+    svg.appendChild(el('line', { x1: ax, y1: 147, x2: ax, y2: 162, stroke: '#1D4ED8', 'stroke-width': 1.3, 'marker-end': 'url(#arrBlue6)' }));
+  });
+  svg.appendChild(el('rect', { x: 18, y: 164, width: 448, height: 23, rx: 2.5, fill: '#EFF6FF', stroke: '#93C5FD', 'stroke-width': 1 }));
+  svg.appendChild(el('text', { x: 242, y: 179, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 600, fill: '#1E3A8A', class: 'svg-label' }, '通信② 跨 12 台机器走网卡：DP=24 梯度同步（必须跨机！）'));
+
+  drawMetricRows(22, 440, [
+    { k: '整机分层出网总量', v: '12.36 GB / 机（与 PP=2 相同）', c: '#475569' },
+    { k: '单卡 PCIe 同步量', v: '2.96 GB / 卡（轻一半）', c: '#1D4ED8', bold: true, bg: '#EFF6FF' },
+    { k: '重叠微批 / 气泡率', v: '32 microbatches · 气泡 8.6%', c: '#18181B', bold: true },
+    { k: '32 GB 满血全注意', v: '~26 GB（稳放，余量 6 GB）', c: '#1D4ED8', bold: true, bg: '#EFF6FF' }
+  ]);
+
+  // ===== RIGHT HALF: PP=2, DP=48 (Comparison) =====
+  svg.appendChild(el('text', { x: 514, y: 20, 'font-size': 12.5, 'font-weight': 700, fill: '#475569', class: 'svg-label' }, 'PP=2, DP=48（对比分析 · 12 机 × 8 卡 = 96 卡）'));
+
+  svg.appendChild(el('rect', { x: 514, y: 31, width: 448, height: 116, rx: 4, fill: '#F8FAFC', stroke: '#CBD5E1', 'stroke-width': 1.2 }));
+  svg.appendChild(el('text', { x: 526, y: 48, 'font-size': 10.5, 'font-weight': 600, fill: '#475569', class: 'svg-label' }, '单台机器内部（8×5090，无 NVLink 走 PCIe）— 通信① 流水线同样关在机内'));
+
+  const pp2Rows = [
+    [['G0: E+14层', 'G1: 14层+LM'], ['G2: E+14层', 'G3: 14层+LM']],
+    [['G4: E+14层', 'G5: 14层+LM'], ['G6: E+14层', 'G7: 14层+LM']]
+  ];
+  pp2Rows.forEach((pairRow, ri) => {
+    const ry = 58 + ri * 34;
+    pairRow.forEach((pair, pi) => {
+      const px = 526 + pi * 222;
+      pair.forEach((lbl, ci) => {
+        const gx = px + ci * 106;
+        svg.appendChild(el('rect', { x: gx, y: ry, width: 92, height: 26, rx: 2.5, fill: '#64748B', opacity: ri === 0 ? 0.90 : 0.72 }));
+        svg.appendChild(el('text', { x: gx + 46, y: ry + 16.5, 'text-anchor': 'middle', 'font-size': 9.6, 'font-weight': 600, fill: '#FFFFFF', class: 'svg-mono' }, lbl));
+        if (ci === 0) {
+          svg.appendChild(el('line', { x1: gx + 93, y1: ry + 13, x2: gx + 104, y2: ry + 13, stroke: '#64748B', 'stroke-width': 1.3, 'marker-end': 'url(#arrSlate6)' }));
+        }
+      });
+    });
+  });
+  svg.appendChild(el('text', { x: 738, y: 138, 'text-anchor': 'middle', 'font-size': 10, fill: '#B91C1C', 'font-weight': 600, class: 'svg-mono' }, '1 台机放 4 条流水线（同样 0 跨机 P2P） · 但每卡硬塞 14 层 (1.54B = 2×!)'));
+
+  [572, 678, 794, 900].forEach(ax => {
+    svg.appendChild(el('line', { x1: ax, y1: 147, x2: ax, y2: 162, stroke: '#64748B', 'stroke-width': 1.3, 'marker-end': 'url(#arrSlate6)' }));
+  });
+  svg.appendChild(el('rect', { x: 514, y: 164, width: 448, height: 23, rx: 2.5, fill: '#F1F5F9', stroke: '#CBD5E1', 'stroke-width': 1 }));
+  svg.appendChild(el('text', { x: 738, y: 179, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 600, fill: '#334155', class: 'svg-label' }, '通信② 跨 12 台机器走网卡：DP=48 梯度同步（必须跨机！）'));
+
+  drawMetricRows(518, 440, [
+    { k: '整机分层出网总量', v: '12.36 GB / 机（分层归约相同）', c: '#475569' },
+    { k: '单卡 PCIe 同步量', v: '6.05 GB / 卡（2.04× 翻倍！）', c: '#B91C1C', bold: true, bg: '#FEF2F2' },
+    { k: '重叠微批 / 气泡率', v: '16 microbatches · 气泡 5.9% (-2.7%)', c: '#475569' },
+    { k: '32 GB 满血全注意', v: '逼近/顶穿 32 GB（迫使砍 SWA）', c: '#B91C1C', bold: true, bg: '#FEF2F2' }
+  ]);
+})();
+
+// === FIGURE 6b: Single-Node Illusion vs Cross-Node Truth + 32 GB VRAM ===
+function drawSystems(topo) {
+  const svgT = document.getElementById('figTopo');
+  svgT.innerHTML = '';
+  const isX = topo === 'xnode';
+
+  svgT.appendChild(el('text', { x: 14, y: 20, 'font-size': 12, 'font-weight': 600, fill: isX ? '#1E3A8A' : '#475569', class: 'svg-label' },
+    isX ? '真实 2 机 × 2 卡跨节点步时（ms，越低越快）' : '单机 4×H100 NVLink 步时（仅参考，隐藏了跨机 DP 墙！）'));
+
+  const bars = isX
+    ? [
+        { lbl: 'Dense PP=4 (基线)', ms: 2177, rel: '基线', c: '#64748B' },
+        { lbl: 'k=2 5-in-1 PP=4', ms: 1970, rel: '-9.5% [胜]', c: '#1D4ED8' },
+        { lbl: 'k=3 5-in-1 PP=4', ms: 2183, rel: '+0.3% [稳]', c: '#3B82F6' },
+        { lbl: 'k=3 5-in-1 PP=2', ms: 2664, rel: '+22.4% [慢]', c: '#B91C1C' }
+      ]
+    : [
+        { lbl: 'Dense PP=4 (基线)', ms: 2038, rel: '基线', c: '#64748B' },
+        { lbl: 'k=2 5-in-1 PP=2', ms: 1942, rel: '-4.7%', c: '#3B82F6' },
+        { lbl: 'k=3 5-in-1 PP=4', ms: 2145, rel: '+5.2%', c: '#475569' },
+        { lbl: 'k=3 5-in-1 PP=2', ms: 2026, rel: '-0.6% (假象)', c: '#B91C1C' }
+      ];
+
+  bars.forEach((b, i) => {
+    const y = 44 + i * 44;
+    const w = (b.ms / 3400) * 196;
+    svgT.appendChild(el('text', { x: 130, y: y + 17, 'text-anchor': 'end', 'font-size': 11, fill: '#18181B', class: 'svg-mono' }, b.lbl));
+    svgT.appendChild(el('rect', { x: 138, y: y + 4, width: w, height: 18, rx: 2, fill: b.c, opacity: 0.9 }));
+    svgT.appendChild(el('text', { x: 144 + w, y: y + 17, 'font-size': 10.5, 'font-weight': 700, fill: b.c, class: 'svg-mono' }, b.ms + 'ms ' + b.rel));
+  });
+
+  // Right: 32 GB RTX 5090 Per-Stage VRAM Ceiling Chart
+  const svgV = document.getElementById('figVram');
+  svgV.innerHTML = '';
+  svgV.appendChild(el('text', { x: 14, y: 20, 'font-size': 12, 'font-weight': 600, fill: '#18181B', class: 'svg-label' }, 'RTX 5090 32 GB 显存红线审计（最坏 DP=1 峰值）'));
+
+  const vItems = [
+    { lbl: '官方9991+k3 (未重排)', v: 36.8, c: '#B91C1C', tag: '36.8G OOM' },
+    { lbl: '官方9991 Dense 保留', v: 31.5, c: '#64748B', tag: '31.5G' },
+    { lbl: '我们7885 k=3 保留', v: 30.3, c: '#1D4ED8', tag: '30.3G [稳]' },
+    { lbl: '我们7885 k=3 实际', v: 29.0, c: '#3B82F6', tag: '29.0G [稳]' }
+  ];
+  const x32 = 152 + (32 / 44) * 212;
+  svgV.appendChild(el('line', { x1: x32, y1: 36, x2: x32, y2: 215, stroke: '#B91C1C', 'stroke-width': 1.5, 'stroke-dasharray': '5,3' }));
+  svgV.appendChild(el('text', { x: x32, y: 229, 'text-anchor': 'middle', 'font-size': 10.5, fill: '#B91C1C', 'font-weight': 700, class: 'svg-mono' }, '32.0 GB 5090 物理红线'));
+
+  vItems.forEach((v, i) => {
+    const y = 44 + i * 44;
+    const w = (v.v / 44) * 212;
+    svgV.appendChild(el('text', { x: 144, y: y + 17, 'text-anchor': 'end', 'font-size': 11, fill: '#18181B', class: 'svg-label' }, v.lbl));
+    svgV.appendChild(el('rect', { x: 152, y: y + 4, width: w, height: 18, rx: 2, fill: v.c, opacity: i === 3 ? 0.65 : 0.9 }));
+    svgV.appendChild(el('text', { x: 158 + w, y: y + 17, 'font-size': 10.5, 'font-weight': 700, fill: v.c, class: 'svg-mono' }, v.tag));
+  });
+}
+
+document.querySelectorAll('#topoToggle button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#topoToggle button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    drawSystems(btn.dataset.topo);
+  });
+});
+
+// Initial draw
+drawWaterfall('tier1');
+renderInspector('mlp');
+drawArchBlueprint('diff');
+drawLayerStrip('diff');
+drawMoeArch('dense');
+drawCurriculum('tail55');
+drawSubMtp('sub');
+drawSystems('xnode');
+</script>
+</body>
+</html>
