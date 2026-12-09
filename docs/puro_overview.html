@@ -839,7 +839,7 @@
       <a href="#pillar2">支柱二 · 数据</a>
       <a href="#pillar3">支柱三 · 前沿</a>
       <a href="#systems">5090 多机</a>
-      <a href="#diagnostics">失败排雷</a>
+      <a href="#diagnostics">负结果与边界</a>
     </nav>
   </div>
 </header>
@@ -847,27 +847,27 @@
 <main>
   <!-- HERO -->
   <section class="hero" id="overview">
-    <div class="kicker">Tsinghua IIIS · LLMs from Scratch (Fall 2026) · Research Synthesis</div>
-    <h1 class="title">用一半算力超越原版 Puro-2B：<br>从架构、数据课程到 32 GB 显卡协同的三步拆解</h1>
+    <div class="kicker">Tsinghua IIIS · LLMs from Scratch (Fall 2026) · Technical Summary</div>
+    <h1 class="title">以约一半算力达到并超越 Puro-2B：<br>架构稀疏化、数据课程与 32 GB 多机协同</h1>
     <p class="subtitle">
-      原始 Puro-2B 在 RTX 5090 上消耗了 22,514 GPU 小时，在 15 项基准上取得 57.81 均分。
-      我们的核心判断很直接：<strong>它把算力过度浪费在 700 token/参数的稠密 FFN、失衡的早期配比与冗余的低质前缀上</strong>。
-      下面只讲真正起决定性作用的 <strong>3 项核心改进</strong>，每一项都配有可交互的实测图解。
+      原始 Puro-2B 在 RTX 5090 上消耗 22,514 GPU 小时，在 15 项基准上取得 57.81 均分。
+      针对 700 token/参数过训区间下稠密 FFN 计算占比高、Phase 1 数学/代码配比偏低以及 Phase 2 前半段数据密度不高三类主要开销，
+      本文整理 <strong>3 项核心改动</strong>及对应的实验与多机系统实测。
     </p>
 
     <div class="kpi-strip">
       <div class="kpi">
-        <div class="kpi-label">课程目标（省 ≥30% 算力）</div>
+        <div class="kpi-label">目标预算（节省 ≥30%）</div>
         <div class="kpi-val">≤ 15,760 H</div>
         <div class="kpi-sub">基线 22,514 RTX 5090 GPU-h</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">稳态实证方案（Tier 1）</div>
+        <div class="kpi-label">默认实证方案（Tier 1）</div>
         <div class="kpi-val crimson">11,343 H</div>
-        <div class="kpi-sub">实省 -49.6% · 全注意无损反超 +0.36 pp</div>
+        <div class="kpi-sub">节省 -49.6% · 全注意无损 +0.36 pp</div>
       </div>
       <div class="kpi">
-        <div class="kpi-label">前沿升级上限（Tier 2 / 3）</div>
+        <div class="kpi-label">进阶方案预估（Tier 2 / 3）</div>
         <div class="kpi-val teal">~8.6k–10.6k</div>
         <div class="kpi-sub">-52.9% (FP8) → -61.8% (Hybrid NVFP4)</div>
       </div>
@@ -884,7 +884,7 @@
         <div>
           <div class="pillar-num">PILLAR 01 · MODEL &amp; OPTIMIZER</div>
           <h3>MuonH 兼容的单核融合 MoE</h3>
-          <p>把占 54% FLOPs 的稠密 MLP 换成细粒度稀疏专家；解决原版 MoE 反而更慢 1.8× 的系统墙，并补齐 MuonH 优化器对 3D 专家的球面约束与路由方差恢复。</p>
+          <p>将占 54% FLOPs 的稠密 MLP 替换为细粒度稀疏专家；消除原版 MoE 循环派发慢 1.8× 的开销，并补齐 MuonH 对 3D 专家的球面约束与路由方差缩放。</p>
         </div>
         <div class="pillar-metric">贡献 ≈ -25% ~ -30% 算力 · 真 2B +0.56 pp</div>
       </div>
@@ -892,56 +892,56 @@
         <div>
           <div class="pillar-num">PILLAR 02 · DATA &amp; CURRICULUM</div>
           <h3>RegMix 配比 + 尾部 55% 截断</h3>
-          <p>严格零外部数据：Phase 1 将被饿着 3 倍的 Math/Code 提升至 30.9%；Phase 2 直接裁掉前 45% 低质前缀，只训高密度后 55% 尾部 + 冻结路由 Soup。</p>
+          <p>不使用外部数据：Phase 1 将偏低的 Math/Code 占比由 10.0% 提至 30.9%；Phase 2 跳过前 45% 低密度数据，仅训练后 55% 高密度片段，收尾采用冻结路由 Soup。</p>
         </div>
-        <div class="pillar-metric">正交再省 ≈ -25% ~ -30% · 少 45% P2 反杀</div>
+        <div class="pillar-metric">正交再省 ≈ -25% ~ -30% · 少 45% P2 仍超基线</div>
       </div>
       <div class="pillar-col">
         <div>
           <div class="pillar-num">PILLAR 03 · FRONTIER &amp; 5090 CO-DESIGN</div>
-          <h3>零推理成本提质 + 5090 多机排雷</h3>
-          <p>叠加 Shared+k2、GPU Engram 与原创「25% 难词稀疏 MTP-1」（步时税砍半）；并用真实跨节点测试抓出 PP=2 多机陷阱，锁死 &lt;32 GB PP=4 方案。</p>
+          <h3>零推理开销扩展 + 5090 多机适配</h3>
+          <p>叠加 Shared+k2、GPU Engram 与 25% 难词稀疏 MTP-1（步时开销减半）；通过跨节点实测排除 PP=2 瓶颈，确定 32 GB 内稳定运行的 PP=4 方案。</p>
         </div>
-        <div class="pillar-metric">继续拔高至 -53% ~ -62% · 零 5090 OOM</div>
+        <div class="pillar-metric">进一步降至 -53% ~ -62% · 零 5090 OOM</div>
       </div>
     </div>
 
     <!-- FIGURE 1: Interactive Compute Waterfall -->
     <div class="plate">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">FIG 1</span>算力从 22,514 卡时一路压到 11,343（乃至 8,600）卡时的逐级拆解</div>
+        <div class="plate-title"><span class="fig-id">FIG 1</span>算力从 22,514 卡时压缩至 11,343（及进阶 8,600）卡时的逐级累加拆解</div>
         <div class="seg" id="tierToggle">
-          <button class="active" data-tier="tier1">Tier 1 稳态兜底 (-49.6%)</button>
+          <button class="active" data-tier="tier1">Tier 1 默认方案 (-49.6%)</button>
           <button data-tier="tier2">Tier 2 Puro-Next (-52.9%)</button>
           <button data-tier="tier3">Tier 3 Blackwell NVFP4 (-61.8%)</button>
         </div>
       </div>
       <svg id="figWaterfall" viewBox="0 0 980 315"></svg>
       <div class="plate-caption" id="wfCaption">
-        <strong>图注：</strong> 虚线标出课程要求红线（<code>15,760 H = -30%</code>）。即便只使用 100% H100 真 2B 双阶段已验证的 <strong>Tier 1</strong>（单核 MoE + Phase-1 RegMix + Phase-2 Tail-Kept 55%），总算力已降至 <code>11,343 H</code>（全程保留原版全注意力，零掉点妥协），比红线多留出 <strong>+19.6 个百分点的安全气囊</strong>。
+        <strong>图注：</strong> 虚线标出目标线（<code>15,760 H = -30%</code>）。三档方案为逐级累加关系（前四列固定不变，Tier 2 / Tier 3 依次向右叠加新模块）：仅用 H100 真 2B 两阶段已验证的 <strong>Tier 1</strong> 即降至 <code>11,343 H</code>（保留原版全注意力），较目标线留出 <strong>19.6 pp 余量</strong>。
       </div>
     </div>
   </section>
 
-  <!-- ARCHITECTURE OVERVIEW: ORIGINAL PURO-2B & LAYER-BY-LAYER SURGERY MAP -->
+  <!-- ARCHITECTURE OVERVIEW: ORIGINAL PURO-2B & LAYER-BY-LAYER DIFF MAP -->
   <section class="chapter" id="architecture">
     <div class="sec-head">
       <div class="sec-num">00 / 全貌</div>
       <div>
-        <h2 class="sec-title">先看全貌：原版 Puro-2B 长什么样？我们到底改了哪些层？</h2>
+        <h2 class="sec-title">整体结构：原版 Puro-2B 与逐层改动对照</h2>
         <p class="sec-lead">
-          在深入单点技术之前，先把整张网络摊开拍一张“X 光”。原版 Puro-2B 是一个标准的 <strong>28 层、隐藏维 2048、152k 词表的纯解码器（Decoder-Only）稠密 Transformer</strong>（2.0B 参数、Blockwise FP8 + MuonH、两阶段 1.40T 数据、4 卡流水线并行 <code>PP=4</code>）。
-          下面这张交互图精确标出了<strong>我们改了哪些组件、哪些层保持原样、以及为什么刻意不动</strong>——点击左侧任意模块即可查看前后对比。
+          在展开单项方法前，先看原版 Puro-2B 的整体结构。它是一个标准的 <strong>28 层、隐藏维 2048、152k 词表的纯解码器（Decoder-Only）稠密 Transformer</strong>（2.0B 参数、Blockwise FP8 + MuonH、两阶段 1.40T 数据、4 卡流水线并行 <code>PP=4</code>）。
+          下图标出了具体改动的模块、保留原样的部分及各自原因，点击左侧模块可查看前后对比。
         </p>
       </div>
     </div>
 
     <div class="plate">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">FIG 2</span>原始 Puro-2B 完整网络架构与逐层改造手术图（点击模块查看详情）</div>
+        <div class="plate-title"><span class="fig-id">FIG 2</span>原始 Puro-2B 网络结构与逐层改动对照（点击模块查看详情）</div>
         <div class="seg" id="archModeToggle">
           <button data-arch="orig">原始 Puro-2B 架构</button>
-          <button class="active" data-arch="diff">改动手术图 (Diff 视图)</button>
+          <button class="active" data-arch="diff">改动对照 (Diff 视图)</button>
         </div>
       </div>
 
@@ -975,11 +975,11 @@
       </div>
 
       <div class="plate-caption">
-        <strong>一眼读懂分工：</strong>
-        原版 28 层里，<strong>MLP 独占 54.05% FLOPs</strong>，是支柱一的核心主刀区（换为单核融合 MoE）；
-        <strong>Attention（30.03%）经真 2B 实测后保持原版全注意不动</strong>（曾测 3:1 滑窗+GQA4，因真 2B 掉 -0.44 pp 已果断剪枝）；
-        <strong>LM Head（15.92%）与 Embedding 刻意锁定原版 BF16</strong>，避开后期梯度爆炸；
-        而在网络之外，支柱二改造输入数据配比与 Phase-2 截断，多机系统重排 28 层在 4 张 5090 上的切分（<code>9|9|9|1 → 7|8|8|5</code>）以守住 32 GB 显存红线。
+        <strong>改动范围说明：</strong>
+        原版 28 层中，<strong>MLP 占 54.05% FLOPs</strong>，是支柱一的核心改动位置（替换为单核融合 MoE）；
+        <strong>Attention（30.03%）经真 2B 实测后保持原版全注意力不变</strong>（此前测试过 3:1 滑窗+GQA4，因真 2B 下降 -0.44 pp 而移除）；
+        <strong>LM Head（15.92%）与 Embedding 保持原版 BF16</strong>，避免中后期梯度发散；
+        训练流程外侧则通过支柱二调整数据配比与 Phase-2 截断，并重排 28 层在 4 张 5090 上的流水线切分（<code>9|9|9|1 → 7|8|8|5</code>）以满足 32 GB 显存限制。
       </div>
     </div>
 
@@ -1008,17 +1008,18 @@
     <div class="sec-head">
       <div class="sec-num">01 / 03</div>
       <div>
-        <h2 class="sec-title">支柱一：放大看占 54% 计算的 MLP 层——替换为 MuonH 兼容的单核融合 MoE</h2>
+        <h2 class="sec-title">支柱一：MLP 子层稀疏化与 MuonH 兼容的单核融合 MoE</h2>
         <p class="sec-lead">
-          从上面的架构全貌（FIG 2）已经能一眼看出：每一层 Transformer 里最烧算力的模块，就是独占 <strong>54.05% FLOPs</strong> 的稠密 SwiGLU MLP（<code>2048→6144→2048</code>）。
-          在 1.4T 数据（约 700 token/参数）的高过训区间里，把这 28 层的 Dense MLP 换成稀疏 MoE 在直觉上很自然，但真正跑在 Puro-Megatron 上会撞上两堵硬墙——跨过这两堵墙，才是这项改动真正的学术价值。
+          Puro-2B 每层中计算占比最高的是稠密 SwiGLU MLP（<code>2048→6144→2048</code>，占每 token FLOPs 的 <strong>54.05%</strong>）。
+          在 1.4T 数据（约 700 token/参数）的过训条件下，将 28 层 MLP 替换为稀疏 MoE 可以同时提高总容量并降低单步计算量。
+          实际在 Puro-Megatron 中落地需要解决两类问题：一是框架自带 MoE 因循环派发内核反而变慢，二是 3D 专家权重与 MuonH 优化器及细粒度路由的数值失配。
         </p>
       </div>
     </div>
 
     <div class="plate">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">FIG 3</span>局部放大（×28 层 MLP 子层）：稠密 MLP（全激活）vs 单核融合 FastGroupedMoE（稀疏激活）</div>
+        <div class="plate-title"><span class="fig-id">FIG 3</span>MLP 子层对比（×28 层）：稠密 MLP（全激活）vs 单核融合 FastGroupedMoE（稀疏激活）</div>
         <div class="seg" id="moeToggle">
           <button class="active" data-mode="dense">原始 Puro-2B Dense (100% 激活)</button>
           <button data-mode="moe">我们的 FastGroupedMoE (37.5% 激活)</button>
@@ -1028,30 +1029,30 @@
       <div class="plate-caption">
         <strong>图注：</strong> 点击右上角切换视角。原始 Puro-2B 中 MLP 占每 token 理论 FLOPs 的 <strong>54.05%</strong>（Attention 30.03%，LM Head 15.92%）。
         原版 Megatron 的 <code>TEGroupedMLP</code> 靠 Python 循环逐专家启动内核，实测反而比 Dense 慢 <code>1.5–1.8×</code>；
-        我们改用单核 <code>torch._grouped_mm</code> + 融合 Triton 路由核，让 <strong>2× 总容量、37.5% 激活宽度</strong>真正兑现为端到端 <strong>-10% ~ -16%</strong> 的真实墙钟提速。
+        改用单核 <code>torch._grouped_mm</code> + 融合 Triton 路由核后，<strong>2× 总容量、37.5% 激活宽度</strong>可以兑现为端到端 <strong>-10% ~ -16%</strong> 的实际墙钟加速。
       </div>
     </div>
 
     <div class="grid-equal" style="margin-top: 22px;">
       <div class="plate" style="margin-top: 0;">
         <div class="plate-head">
-          <div class="plate-title"><span class="fig-id">FIG 3b</span>科学发现 A：MuonH 优化器 3D 专家球面失配与修复</div>
+          <div class="plate-title"><span class="fig-id">FIG 3b</span>问题 A：MuonH 优化器 3D 专家球面失配与修复</div>
         </div>
         <svg id="figHyperball" viewBox="0 0 460 225"></svg>
         <div class="plate-caption">
-          <strong>原因：</strong> Puro 原版 <code>MuonHyperball</code> 仅把 2D 矩阵锁在固定半径球面上；换成 3D 打包专家权重 <code>[E, 2F, H]</code> 后，优化器漏拷属性导致 16 个专家的权重范数自由漂移（实测最大/最小专家范数比恶化至 <strong>1.585×</strong>）。
-          补齐逐专家独立超球面投影与 SwiGLU <code>gate/up</code> 分离正交化后，范数比被死死锁在 <strong>1.002×</strong>，验证损失立刻反超 Dense。
+          <strong>原因：</strong> Puro 原版 <code>MuonHyperball</code> 仅把 2D 矩阵约束在固定半径球面上；换成 3D 打包专家权重 <code>[E, 2F, H]</code> 后，优化器拷贝 FP32 主参数时漏传属性，导致 16 个专家的权重范数各自漂移（实测最大/最小专家范数比达到 <strong>1.585×</strong>）。
+          补齐逐专家独立超球面投影与 SwiGLU <code>gate/up</code> 分离正交化后，范数比收敛至 <strong>1.002×</strong>，验证损失低于 Dense 基线。
         </div>
       </div>
 
       <div class="plate" style="margin-top: 0;">
         <div class="plate-head">
-          <div class="plate-title"><span class="fig-id">FIG 3c</span>科学发现 B：细粒度路由方差塌缩（1/16）与零成本缩放</div>
+          <div class="plate-title"><span class="fig-id">FIG 3c</span>问题 B：细粒度路由初始化方差衰减（1/16）与缩放恢复</div>
         </div>
         <svg id="figScale" viewBox="0 0 460 225"></svg>
         <div class="plate-caption">
-          <strong>原因：</strong> 当每个专家宽度缩为 Dense 的 1/8 且路由权重 L1 归一时，初始化阶段 MoE 输出方差只有 Dense 的 <strong>1/16</strong>，造成严重冷启动坑。
-          加入零 FLOPs 路由缩放因子 <code>scale = 2.5</code> 恢复 <code>6.25×</code> 方差后，0.35B 终局差距直缩 <strong>-80.7%</strong>；迁移到真 2B（10.49B tok）后，MoE 在 15 项基准全面反超 Dense <strong>+0.56 pp</strong>（HumanEval <strong>+5.49 pp</strong>）。
+          <strong>原因：</strong> 每个专家宽度缩为 Dense 的 1/8 且路由权重做 L1 归一后，初始化阶段 MoE 输出方差只有 Dense 的 <strong>1/16</strong>，加上球面约束限制权重自主放大，导致前期冷启动落后。
+          引入路由缩放因子 <code>scale = 2.5</code>（0 额外 FLOPs，恢复 <code>6.25×</code> 方差）后，0.35B 终局差距缩小 <strong>-80.7%</strong>；迁移至真 2B（10.49B tok）后，15 项基准均分超过 Dense <strong>+0.56 pp</strong>（HumanEval <strong>+5.49 pp</strong>）。
         </div>
       </div>
     </div>
@@ -1062,41 +1063,42 @@
     <div class="sec-head">
       <div class="sec-num">02 / 03</div>
       <div>
-        <h2 class="sec-title">支柱二：零外部数据，靠 Phase 1 配比重构与 Phase 2 尾部截断再省 30%</h2>
+        <h2 class="sec-title">支柱二：无外部数据条件下的 Phase 1 配比优化与 Phase 2 尾部截断</h2>
         <p class="sec-lead">
-          严格锁定官方 1.4006T 数据集不做任何外挂。我们审计全量分片后发现：<strong>Phase 1 把评测最看重的数学与代码饿着了 3 倍</strong>，
-          而<strong>占总卡时 73.3% 的 Phase 2（960B）</strong>按质量严格单调递增——直接裁掉低质前半段，竟然比均匀抽稀、甚至比 100% 全量 Dense 更强。
+          在严格锁定官方 1.4006T 数据集、不引入外部语料的前提下，对全量分片审计发现两点：
+          <strong>Phase 1 中数学与代码比例偏低（合计 10.0%）</strong>，而<strong>占总卡时 73.3% 的 Phase 2（960B）</strong>按质量从低到高排序。
+          重构 Phase 1 配比并跳过 Phase 2 低密度前半段后，在显著减少训练 token 的同时仍保持更高均分。
         </p>
       </div>
     </div>
 
     <div class="plate">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">FIG 4a</span>Phase 1（439B）数据配比：官方原配 vs RegMix-Puro15 代理回归最优配比</div>
+        <div class="plate-title"><span class="fig-id">FIG 4a</span>Phase 1（439B）数据配比：官方原配 vs RegMix-Puro15 代理回归配比</div>
       </div>
       <svg id="figRegmix" viewBox="0 0 980 235"></svg>
       <div class="plate-caption">
-        <strong>图注：</strong> 基于全 10 域（含完整 Nemotron 子集）32 组 150M 代理回归（LOOCV R² = 0.82），官方把高噪 Web/Synth 配重过高（49.2%），而 Code + Math 仅占 10.0%。
-        <strong>RegMix-Puro15</strong> 将高质 STEM/Code 提至 30.9%（全量 439B 重复次数均 ≤ 2.44×，杜绝过拟合），在 0.6B 等算力实测中 15 基准赢 <strong>+0.59 pp</strong>（Math+Code 4 项全胜 <strong>+22% rel</strong>），等损失节省 <strong>~15% tokens</strong>。
+        <strong>图注：</strong> 基于全 10 域（含完整 Nemotron 子集）32 组 150M 代理回归（LOOCV R² = 0.82），官方在网页与合成语料上的权重偏高（49.2%），Code + Math 仅占 10.0%。
+        <strong>RegMix-Puro15</strong> 将高质 STEM/Code 提至 30.9%（全量 439B 重复次数均 ≤ 2.44×），在 0.6B 等算力对照中 15 基准高出 <strong>+0.59 pp</strong>（Math+Code 4 项全胜 <strong>+22% rel</strong>），等损失约节省 <strong>15% tokens</strong>。
       </div>
     </div>
 
     <div class="plate">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">FIG 4b</span>Phase 2（960B，占总卡时 73.3%）课程截断交互探索：为什么「砍前留后 55%」能反杀 100% Dense？</div>
+        <div class="plate-title"><span class="fig-id">FIG 4b</span>Phase 2（960B，占总卡时 73.3%）截断策略对比：跳过前 45%、仅训后 55% 的实测结果</div>
       </div>
       <div class="slider-row">
-        <label>点击切换 4 种 Phase-2 训练策略（左图看「哪些教材被跳过/保留」，右图看「省了多少算力、考了多少分」）：</label>
+        <label>点击切换 4 种 Phase-2 截断策略（左图为连续 960B 队列十等分覆盖区间，右图为算力开销与真 2B 均分对比）：</label>
         <div class="curr-pills" id="currPills">
           <button data-cur="dense100">官方 Dense 100%<br>35.28%（基线）</button>
           <button data-cur="unif65">MoE 均匀抽稀 65%<br>35.57%（省 35%）</button>
-          <button class="active" data-cur="tail55">MoE 砍前留后 55% [最优]<br>35.64%（省 45%）</button>
-          <button data-cur="tail45">MoE 砍前留后 45%<br>35.43%（省 55%）</button>
+          <button class="active" data-cur="tail55">MoE 尾部截断 55% [最优]<br>35.64%（省 45%）</button>
+          <button data-cur="tail45">MoE 尾部截断 45%<br>35.43%（省 55%）</button>
         </div>
       </div>
       <svg id="figCurriculum" viewBox="0 0 980 296"></svg>
       <div class="plate-caption" id="currCaption">
-        <strong>核心洞见：</strong> Phase 2 从 D1 到 D10 的数学内容比例从 <code>19.9%</code> 单调爬升至 <code>27.9%</code>。直接放弃低质前 45%、只训最高质后 55%（<strong>Tail-Kept 55%</strong>），省下 45% Phase-2 卡时（约总算力 -33%），真 2B 均分反而达到 <strong>35.64%</strong>，超越 100% 全量 Dense <strong>+0.36 pp</strong>！同时 Phase-3 模型平均必须使用<strong>冻结路由 MoE Soup</strong>（2/2 稳定击败均匀平均 Soup <code>+0.05 ~ +0.11 pp</code>）。
+        <strong>核心结论：</strong> Phase 2 从 0% 到 100% 队列中的数学内容占比由 <code>19.9%</code> 单调上升至 <code>27.9%</code>。跳过前 45%、仅训练高质后 55%（<strong>Tail-Kept 55%</strong>），节省 45% Phase-2 卡时（约总算力 -33%），真 2B 均分达到 <strong>35.64%</strong>，高于 100% 全量 Dense <strong>+0.36 pp</strong>；Phase-3 收尾使用<strong>冻结路由 MoE Soup</strong>（2/2 稳定优于均匀 Soup <code>+0.05 ~ +0.11 pp</code>）。
       </div>
     </div>
   </section>
@@ -1106,10 +1108,10 @@
     <div class="sec-head">
       <div class="sec-num">03 / 03</div>
       <div>
-        <h2 class="sec-title">支柱三：推理零开销的前沿提质（Puro-Next）与原创「25% 难词稀疏 MTP」</h2>
+        <h2 class="sec-title">支柱三：零推理开销的架构升级（Puro-Next）与 25% 难词稀疏 MTP-1</h2>
         <p class="sec-lead">
-          在支柱一 + 二已经稳省 50% 算力的基础上，我们在 0.6B 严控条件下系统检验了 4 项最前沿的架构升级，实现了 <strong>4/4 全部正收益</strong>且组合具备 <strong>91.6%–104.2% 线性可加性</strong>；
-          随后针对最值钱但也最昂贵的 MTP-1，我们提出了原创的<strong>「25% 难词稀疏 MTP-1」</strong>，直接把它的步时税砍掉一半以上。
+          在支柱一与支柱二将总算力降至约 50% 的基础上，我们在 0.6B 控制变量下评估了 4 项架构改进，均获得正向收益且组合可加性达到 <strong>91.6%–104.2%</strong>。
+          针对收益最高但训练开销也最大的 MTP-1，我们实现了 <strong>25% 难词稀疏采样</strong>，将其步时开销降低一半以上并满足 32 GB 显存约束。
         </p>
       </div>
     </div>
@@ -1117,17 +1119,17 @@
     <div class="grid-2">
       <div class="plate" style="margin-top: 0;">
         <div class="plate-head">
-          <div class="plate-title"><span class="fig-id">FIG 5a</span>0.6B 前沿架构四连胜消融（15 项基准均分与增量）</div>
+          <div class="plate-title"><span class="fig-id">FIG 5a</span>0.6B 四项架构改进单项消融与组合结果（15 项基准均分）</div>
         </div>
         <svg id="figFrontier" viewBox="0 0 540 275"></svg>
         <div class="plate-caption">
-          <strong>叠加验证：</strong> 把前三名（<code>Shared+k2 + Engram + MTP-1</code>）合体为 <strong>Puro-Next</strong> 后，0.6B 完整验证集实现 <code>91.6%</code>（P1）与 <code>104.2%</code>（P2）可加性，刷新 0.6B 最高 Math/Code（<code>3.46%</code>）；放大到全注意真 2B（<code>404 TFLOP/s/GPU</code>）跑至 <code>2,648</code> 步且<strong>尚未退火</strong>（LR=2.40e-3），已达 <strong>Avg15 = 31.26% / MC-4 = 7.33%</strong>（HumanEval <code>11.59%</code>, MBPP <code>13.62%</code>），提前反超完全退火的官方 2B Dense @ 2k（<code>30.82% / 5.01%</code>）。
+          <strong>叠加验证：</strong> 将前三项（<code>Shared+k2 + Engram + MTP-1</code>）组合为 <strong>Puro-Next</strong> 后，0.6B 完整验证集达到 <code>91.6%</code>（P1）与 <code>104.2%</code>（P2）线性可加性，Math/Code 提升至 <code>3.46%</code>；放大到全注意真 2B（<code>404 TFLOP/s/GPU</code>）训练至 <code>2,648</code> 步且<strong>尚未退火</strong>（LR=2.40e-3），已达 <strong>Avg15 = 31.26% / MC-4 = 7.33%</strong>（HumanEval <code>11.59%</code>, MBPP <code>13.62%</code>），高于完全退火的官方 2B Dense @ 2k（<code>30.82% / 5.01%</code>）。
         </div>
       </div>
 
       <div class="plate" style="margin-top: 0;">
         <div class="plate-head">
-          <div class="plate-title"><span class="fig-id">FIG 5b</span>原创机制：25% 难词稀疏 MTP-1（步时税砍半、解锁 &lt;32 GB 与因果对照）</div>
+          <div class="plate-title"><span class="fig-id">FIG 5b</span>25% 难词稀疏 MTP-1：开销削减、32 GB 显存验证与随机采样对照</div>
           <div class="seg" id="mtpToggle">
             <button data-mtp="full">全量 100% MTP</button>
             <button class="active" data-mtp="sub">25% 难词稀疏 MTP</button>
@@ -1135,8 +1137,8 @@
         </div>
 
         <p style="font-size: 13px; color: var(--ink-soft); margin-bottom: 10px;">
-          MTP-1 之所以慢（+30%–44% 步时）且爆显存（+5 GB logits），是因为它给每一个毫无难度的虚词（<code>the, is, ,</code>）都重算了一遍 <strong>151,936 词表大矩阵</strong>。
-          我们的做法：保留 MTP 注意力完整上下文，仅在进入 152k 词表头前，动态挑选 <strong>12.5% 主 loss 最高难词</strong>（深蓝）+ <strong>12.5% 随机保底词</strong>（灰蓝）：
+          MTP-1 开销较大（步时 +30%–44%，额外 logits 显存约 5 GB），主要因为每个简单虚词（<code>the, is, ,</code>）都要经过 <strong>151,936 词表投影头</strong>。
+          我们在保留 MTP 注意力完整上下文的前提下，仅在进入 152k 词表头前挑选 <strong>12.5% 主 loss 最高难词</strong>（深蓝）+ <strong>12.5% 随机词</strong>（灰蓝）：
         </p>
 
         <div class="token-stream" id="tokenStream">
@@ -1175,7 +1177,7 @@
 
         <svg id="figSubMtp" viewBox="0 0 420 148" style="margin-top: 14px;"></svg>
         <div class="plate-caption" id="mtpCaption">
-          <strong>实测与因果对照：</strong> ① <strong>速度与显存：</strong> 0.6B 砍掉 <strong>-64.7%</strong> MTP 步时税（<code>+29.5%→+10.4%</code>）并省 <strong>-13.6 GB</strong> 显存；真 2B 跨机 <code>PP=4</code>（<code>64577</code>）直砍 <strong>-613 ms/step (-48.7% 税)</strong>，并把最坏 <code>DP=1</code> 显存从 <strong><code>32.75 GB</code> (OOM) 拉回 <code>31.15 GB</code> (&lt;32 GB 安全!)</strong>。② <strong>严格因果证明（64,464 题）：</strong> 同 25% 算力下，<strong>难词 Mix 在 6/6 指标横扫随机采样</strong>（Avg15 <code>28.35% vs 28.04%</code> <strong>+0.31 pp</strong>，MC-4 <code>2.38% vs 1.52%</code> <strong>+56.6% rel</strong>），推理 <strong>0% 开销</strong>。
+          <strong>实测与对照：</strong> ① <strong>速度与显存：</strong> 0.6B 将 MTP 步时开销降低 <strong>-64.7%</strong>（<code>+29.5%→+10.4%</code>）并节省 <strong>-13.6 GB</strong> 显存；真 2B 跨机 <code>PP=4</code>（<code>64577</code>）减少 <strong>-613 ms/step (-48.7% 开销)</strong>，并将最坏 <code>DP=1</code> 显存从 <strong><code>32.75 GB</code> (OOM) 降至 <code>31.15 GB</code> (&lt;32 GB)</strong>。② <strong>随机采样对照（64,464 题）：</strong> 同 25% 算力下，<strong>难词 Mix 在 6/6 项指标上均高于随机采样</strong>（Avg15 <code>28.35% vs 28.04%</code> <strong>+0.31 pp</strong>，MC-4 <code>2.38% vs 1.52%</code> <strong>+56.6% rel</strong>），推理阶段 <strong>0% 额外开销</strong>。
         </div>
       </div>
     </div>
@@ -1186,32 +1188,32 @@
     <div class="sec-head">
       <div class="sec-num">04 / 05</div>
       <div>
-        <h2 class="sec-title">真正能上 96 卡 RTX 5090 吗？—— 96 卡通信账、32 GB 显存红线与切分权衡</h2>
+        <h2 class="sec-title">96 卡 RTX 5090 多机可行性：通信分解、32 GB 显存限制与流水线切分</h2>
         <p class="sec-lead">
-          题目硬性要求方案必须高效跑在消费级 32 GB RTX 5090（无 NVLink、多机网卡互联）上。
-          下面分两张图彻底讲清：<strong>① 在 96 卡（12 机 × 8 卡）上，<code>PP=4</code> 与 <code>PP=2</code> 到底哪些通信一样、哪些有本质区别</strong>；<strong>② 为什么不能傻均分成 <code>7|7|7|7</code>，以及如何用 <code>7|8|8|5</code> 稳放满血全注意力</strong>。
+          目标部署环境为无 NVLink、网卡互联的消费级 32 GB RTX 5090 集群。
+          下面从两方面核对实际约束：<strong>① 96 卡（12 机 × 8 卡）下 <code>PP=4</code> 与 <code>PP=2</code> 的通信差异</strong>；<strong>② 为何不能均匀切分为 <code>7|7|7|7</code>，以及如何用 <code>7|8|8|5</code> 容纳完整全注意力</strong>。
         </p>
       </div>
     </div>
 
     <div class="plate">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">FIG 6a</span>96 卡 RTX 5090（12 机 × 8 卡，GBS=1536）拓扑与通信账逐项拆解：PP=4 vs PP=2</div>
+        <div class="plate-title"><span class="fig-id">FIG 6a</span>96 卡 RTX 5090（12 机 × 8 卡，GBS=1536）拓扑与通信分解：PP=4 vs PP=2</div>
       </div>
       <svg id="figCluster96" viewBox="0 0 980 328"></svg>
       <div class="plate-caption">
-        <strong>一眼分清「两种通信」：</strong>
-        在 8 卡/台的真 96 卡集群上，<code>PP=4</code> 与 <code>PP=2</code> 有两点<strong>完全相同</strong>：流水线传递（PP）都关在单机内、且跨 12 台机器的梯度同步（DP）若走分层归约，每台机器出网卡总量都是 1 份完整模型（<code>12.36 GB/机</code>）。
-        <strong>真正拉开差距的是 3 处硬约束：</strong> <code>PP=2</code> 只省了区区 <code>2.7%</code> 流水线气泡（<code>8.6%→5.9%</code>），代价却是无 NVLink 机内单卡 PCIe 同步量翻倍（<code>6.05 vs 2.96 GB</code>）、可掩盖通信的微批砍半（<code>16 vs 32</code>），且单卡塞 14 层难以稳放满血全注意力 <code>3.1B</code> MoE。因此默认锁定 <code>PP=4</code>，上 5090 首日 10 分钟预检再实测确认。
+        <strong>通信分解：</strong>
+        在 8 卡/台的 96 卡集群上，<code>PP=4</code> 与 <code>PP=2</code> 有两点相同：流水线传递（PP）均在单机内完成，且跨 12 台机器的梯度同步（DP）在分层归约下，每台机器出网卡总量均为 1 份完整模型（<code>12.36 GB/机</code>）。
+        <strong>差异来自 3 处约束：</strong> <code>PP=2</code> 仅减少 <code>2.7%</code> 流水线气泡（<code>8.6%→5.9%</code>），代价是无 NVLink 机内单卡 PCIe 同步量翻倍（<code>6.05 vs 2.96 GB</code>）、可重叠通信的微批减半（<code>16 vs 32</code>），且单卡放 14 层难以在 32 GB 内稳定容纳完整全注意力 <code>3.1B</code> MoE。因此默认选择 <code>PP=4</code>，并在 5090 首日预检中复核。
       </div>
     </div>
 
     <div class="plate">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">FIG 6b</span>2 机 × 2 卡实测（拆穿单机 NVLink 假象）与 32 GB 逐卡显存红线审计</div>
+        <div class="plate-title"><span class="fig-id">FIG 6b</span>跨节点 2 机 × 2 卡实测（单机 NVLink vs 跨机）与 32 GB 逐卡显存核对</div>
         <div class="seg" id="topoToggle">
-          <button data-topo="single">单机 NVLink 视角（会误导！）</button>
-          <button class="active" data-topo="xnode">真实跨节点多机视角（4 卡实测）</button>
+          <button data-topo="single">单机 NVLink 视角</button>
+          <button class="active" data-topo="xnode">跨节点多机实测（4 卡）</button>
         </div>
       </div>
       <div class="grid-equal">
@@ -1219,9 +1221,9 @@
         <svg id="figVram" viewBox="0 0 460 240"></svg>
       </div>
       <div class="plate-caption" id="sysCaption">
-        <strong>实测要点与切分原理：</strong>
-        ① 左图（<code>2 机 × 2 卡</code>）对比 <code>PP=4 DP=1</code> 与 <code>PP=2 DP=2</code>，直接暴露单机 NVLink 会掩盖 2× 单卡 DP 通信墙（单机看似快 <code>-5.5%</code>，跨机实测反慢 <code>+22.4%</code>，即使放大到 <code>GBS=256</code> 仍慢 <code>+5.3%</code>）；
-        ② 右图展示为何必须把原版 <code>9|9|9|1</code>（Stage 0 为 <code>36.8G OOM</code>）重平衡为 <strong><code>7|8|8|5</code>（满血全注意 <code>4-in-1</code> 仅 <code>29.82 GB</code> alloc / <code>~26 GB @ 96卡</code>）</strong>——同时绝不可傻均分为 <code>7|7|7|7</code>（因 Stage 3 的 <code>152k BF16 LM Head</code> 耗时顶 <code>4~8</code> 层 FP8，实测 <code>7|7|7|7</code> 暴慢 <code>+28.6%</code>！）。
+        <strong>实测要点与切分原因：</strong>
+        ① 左图（<code>2 机 × 2 卡</code>）对比 <code>PP=4 DP=1</code> 与 <code>PP=2 DP=2</code>，可见单机 NVLink 会掩盖 2× 单卡 DP 通信瓶颈（单机看似快 <code>-5.5%</code>，跨机实测反慢 <code>+22.4%</code>，即使放大到 <code>GBS=256</code> 仍慢 <code>+5.3%</code>）；
+        ② 右图说明为何需将原版 <code>9|9|9|1</code>（Stage 0 为 <code>36.8G OOM</code>）重平衡为 <strong><code>7|8|8|5</code>（完整全注意 <code>4-in-1</code> 仅 <code>29.82 GB</code> alloc / <code>~26 GB @ 96卡</code>）</strong>——且不能均匀切分为 <code>7|7|7|7</code>（Stage 3 的 <code>152k BF16 LM Head</code> 耗时相当于 <code>4~8</code> 层 FP8，实测 <code>7|7|7|7</code> 慢 <code>+28.6%</code>）。
       </div>
     </div>
   </section>
@@ -1231,9 +1233,9 @@
     <div class="sec-head">
       <div class="sec-num">05 / 05</div>
       <div>
-        <h2 class="sec-title">最有含金量的 3 项「科学排雷」（证明我们懂原理，而不是盲目调参）</h2>
+        <h2 class="sec-title">三项关键负结果与稳定性边界</h2>
         <p class="sec-lead">
-          课程评分标准明确鼓励<strong>有严谨因果归因的负结果与边界探测</strong>。以下三项排雷不仅替 96 卡 5090 避开了巨坑，也是报告和答辩里最能体现学术深度的亮点。
+          除了正向提效方案，实验过程中也定位到三处会在放大后直接导致发散或掉点的精度与数值边界。下面记录现象、成因以及最终保留的工程约束。
         </p>
       </div>
     </div>
@@ -1241,7 +1243,7 @@
     <div class="grid-3">
       <div class="diag-card">
         <div class="diag-tag">DIAGNOSTIC 01 · PRECISION BOUNDARY</div>
-        <h4>TE FP8 LM Head 在 2B 后期必然发散</h4>
+        <h4>TE FP8 LM Head 在 2B 中后期发散</h4>
         <svg viewBox="0 0 320 96">
           <line x1="16" y1="78" x2="306" y2="78" stroke="#E4DFD3" stroke-width="1"/>
           <line x1="120" y1="12" x2="120" y2="78" stroke="#B91C1C" stroke-dasharray="3,3" stroke-width="1"/>
@@ -1251,8 +1253,8 @@
           <text x="302" y="57" text-anchor="end" font-size="10" fill="#1D4ED8" class="svg-mono">BF16 LM (gn=0.35)</text>
           <text x="302" y="36" text-anchor="end" font-size="10" fill="#B91C1C" class="svg-mono">FP8 LM (gn→4.09)</text>
         </svg>
-        <p>把 152k 词表 LM Head 量化为 E4M3 FP8 在小模型看似无损还快 4%，但在真 2B 跑过 1,250 步后，logit 分布尖锐化触发梯度范数暴涨 5 倍，最终大掉 <strong>-1.39 pp</strong>。仅关掉该开关即刻恢复反超 Dense。</p>
-        <div class="diag-verdict">结论：LM Head 必须锁死 BF16（复现 DeepSeek-V3）</div>
+        <p>将 152k 词表 LM Head 量化为 E4M3 FP8 在小模型上看似无损且快 4%，但在真 2B 超过 1,250 步后，logit 分布尖锐化导致梯度范数上升 5 倍，最终均分下降 <strong>-1.39 pp</strong>。关闭该开关后即恢复并超过 Dense。</p>
+        <div class="diag-verdict">约束：LM Head 保持 BF16（与 DeepSeek-V3 一致）</div>
       </div>
 
       <div class="diag-card">
@@ -1266,13 +1268,13 @@
           <text x="108" y="54.5" font-size="10" fill="#1D4ED8" font-weight="600" class="svg-mono">Triton v2.1: 31.2 ms (3.29× 快)</text>
           <text x="14" y="80" font-size="9.8" fill="#6B6860" class="svg-sans">先解 |w·K|=55 坍塌 (+0.21pp)，再解多 warp 竞态 (cos 0.999999)</text>
         </svg>
-        <p>查 DCP 权重发现 MuonH 高 LR 把未缩放查询推到 <code>|w·K|≈55</code> 引发 one-hot 坍塌；加 <code>1/√D</code> 立即翻正至 <strong>+0.21 pp</strong>，手写零溢出 2-Pass 融合 Triton 核再提速 <strong>3.29×</strong>。</p>
-        <div class="diag-verdict">结论：理论归因 + 系统融合双闭环范例</div>
+        <p>检查 DCP 权重发现 MuonH 高学习率将未缩放查询推至 <code>|w·K|≈55</code> 引发 one-hot 坍塌；加入 <code>1/√D</code> 后恢复为 <strong>+0.21 pp</strong>，2-Pass 融合 Triton 核进一步提速 <strong>3.29×</strong>。</p>
+        <div class="diag-verdict">结果：数值修复后 +0.21 pp，融合核提速 3.29×</div>
       </div>
 
       <div class="diag-card">
         <div class="diag-tag">DIAGNOSTIC 03 · BLACKWELL NVFP4 GATE</div>
-        <h4>100% NVFP4 会掉分 → 80%/20% 混合零掉点</h4>
+        <h4>全程 NVFP4 轻微掉点 → 80%/20% 混合精度恢复</h4>
         <svg viewBox="0 0 320 96">
           <text x="12" y="23" font-size="10" fill="#475569" class="svg-mono">Hopper FP8</text>
           <rect x="96" y="13" width="128" height="13" rx="1.5" fill="#475569"/>
@@ -1286,24 +1288,24 @@
           <rect x="96" y="65" width="128" height="13" rx="1.5" fill="#1D4ED8"/>
           <text x="230" y="75" font-size="10" fill="#1D4ED8" font-weight="600" class="svg-mono">24.10% (0.00!)</text>
         </svg>
-        <p>严格逐比特同前缀的 Quartet-II（E2M1 + H16 + 随机舍入反向）门控实测：全程 NVFP4 掉 <code>-0.17 pp</code>；末尾 20% 切回原生 FP8 仅 50 步就追平 <strong>0.00 pp 精确零掉点</strong>。</p>
-        <div class="diag-verdict">结论：5090 Day-1 可冲 -61.8%（~8,600 H）</div>
+        <p>严格同前缀的 Quartet-II（E2M1 + H16 + 随机舍入反向）门控测试表明：全程 NVFP4 下降 <code>-0.17 pp</code>；末尾 20% 切回原生 FP8 仅 50 步即可恢复至 <strong>0.00 pp 零掉点</strong>。</p>
+        <div class="diag-verdict">定位：列为 5090 首日验证项（Tier 3，~8,600 H）</div>
       </div>
     </div>
 
     <!-- Clean final summary table -->
     <div class="plate" style="margin-top: 26px;">
       <div class="plate-head">
-        <div class="plate-title"><span class="fig-id">TABLE 1</span>面向 RTX 5090 1.4T 正式生产的逐级落地方案一览</div>
+        <div class="plate-title"><span class="fig-id">TABLE 1</span>面向 RTX 5090 1.4T 正式训练的三级逐层累加方案</div>
       </div>
       <table class="acad">
         <thead>
           <tr>
             <th>方案层级</th>
-            <th>核心改动组合（仅保留经验证的高性价比项）</th>
+            <th>配置组合（逐级累加）</th>
             <th class="num">预估 1.4T 卡时</th>
-            <th class="num">省算力幅度</th>
-            <th>验证状态与 5090 风险</th>
+            <th class="num">算力节省</th>
+            <th>当前验证状态</th>
           </tr>
         </thead>
         <tbody>
@@ -1312,28 +1314,28 @@
             <td>Puro-2B Dense FP8 + 原版 Phase 1/2 (PP=4)</td>
             <td class="num">22,514 H</td>
             <td class="num">0.0%</td>
-            <td>论文金标准（15 项均分 57.81）</td>
+            <td>论文基线（15 项均分 57.81）</td>
           </tr>
           <tr class="highlight">
-            <td>Tier 1（推荐兜底）</td>
+            <td>Tier 1（默认方案）</td>
             <td>FastMoE k=3 (全注意 4-in-1, PP=4 7885, BF16 LM) + RegMix + Phase-2 Tail-55% + 冻结路由 Soup</td>
             <td class="num">11,343 H</td>
             <td class="num">-49.6%</td>
-            <td>H100 真 2B 双阶段 + 跨机 &lt;32 GB 全证（35.64% &gt; 35.28%）</td>
+            <td>H100 真 2B 两阶段 + 跨机 &lt;32 GB 已验证（35.64% &gt; 35.28%）</td>
           </tr>
           <tr>
             <td>Tier 2（Puro-Next）</td>
-            <td>Tier 1 升级为 Shared+k2 + Engram (PP=4 已修) + 25% 难词稀疏 MTP-1</td>
+            <td>在 Tier 1 基础上升级为 Shared+k2 + Engram (PP=4) + 25% 难词稀疏 MTP-1</td>
             <td class="num">~10,600 H</td>
             <td class="num">-52.9%</td>
-            <td>0.6B Mix 6/6 胜随机 (+56.6% MC-4) + 跨机 31.15G &lt;32G + 真 2B 31.26%</td>
+            <td>0.6B Mix 6/6 高于随机 (+56.6% MC-4) + 跨机 31.15G &lt;32G + 真 2B 31.26%</td>
           </tr>
           <tr>
-            <td>Tier 3（极限省卡）</td>
-            <td>Tier 2 + Blackwell 原生 TE Hybrid 80% NVFP4 → 20% FP8</td>
+            <td>Tier 3（Blackwell NVFP4）</td>
+            <td>在 Tier 2 基础上叠加 Blackwell 原生 TE Hybrid 80% NVFP4 → 20% FP8</td>
             <td class="num">~8,600 H</td>
             <td class="num">-61.8%</td>
-            <td>配对门控 0.00 pp 已证；5090 Day-1 跑 500 步放行</td>
+            <td>配对门控 0.00 pp 已验证；待 5090 首日 500 步实测放行</td>
           </tr>
         </tbody>
       </table>
@@ -1362,36 +1364,42 @@ function el(tag, attrs = {}, text = null) {
   return node;
 }
 
-// === FIGURE 1: Interactive Compute Waterfall ===
+// === FIGURE 1: Interactive Compute Waterfall (7 Fixed Columns: strict cumulative stack) ===
 const WF_DATA = {
   tier1: {
-    caption: '<strong>Tier 1 稳态落地（-49.6%）：</strong> 100% 保留原版全注意力（4-in-1），基于 H100 真 2B 两阶段实证（35.64% 反超 100% Dense 35.28%）与 32 GB 实测，比 -30% 红线多留 <strong>+19.6 pp 安全气囊</strong>。',
+    caption: '<strong>Tier 1 默认方案（-49.6%）：</strong> 前四列构成完整 Tier 1（保留全注意力，真 2B 两阶段实测 35.64% 高于 Dense 35.28%），右侧两列为 Tier 2 / Tier 3 可选叠加项。',
     steps: [
-      { label: '官方 Puro-2B\nDense 基线', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
-      { label: '支柱一\n单核融合 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
+      { label: '官方基线\nDense FP8', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
+      { label: '支柱一\n单核 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
       { label: '支柱二 (P1)\nRegMix 配比', start: 14850, end: 16210, val: '-1,360 H', delta: '-6.0%', type: 'cut' },
       { label: '支柱二 (P2)\nTail-55% 截断', start: 11343, end: 14850, val: '-3,507 H', delta: '-15.6%', type: 'cut' },
-      { label: 'Tier 1 最终\n预估 5090 卡时', start: 0, end: 11343, val: '11,343 H', delta: '-49.6%', type: 'final' },
+      { label: '支柱三\nPuro-Next', start: 11343, end: 11343, val: 'Tier 2 启用', delta: '', type: 'inactive' },
+      { label: 'Blackwell\nNVFP4 80/20', start: 11343, end: 11343, val: 'Tier 3 启用', delta: '', type: 'inactive' },
+      { label: 'Tier 1 总卡时\n默认方案', start: 0, end: 11343, val: '11,343 H', delta: '-49.6%', type: 'final' },
     ]
   },
   tier2: {
-    caption: '<strong>Tier 2 Puro-Next（-52.9%）：</strong> 在 Tier 1 基础上升级为 <code>Shared+k2 + GPU Engram + 25% 难词稀疏 MTP-1</code>（0% 推理开销），以更高样本效率进一步压缩至 <code>~10,600 H</code>。',
+    caption: '<strong>Tier 2 Puro-Next（-52.9%）：</strong> 完整保留前四列（Tier 1 全部优化，MoE 原位升级为 Shared+k2），并启用第 5 列 <code>Engram + 25% 稀疏 MTP-1</code>，总卡时降至 <code>~10,600 H</code>。',
     steps: [
-      { label: '官方 Puro-2B\nDense 基线', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
-      { label: '支柱一\n单核融合 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
-      { label: '支柱二\nRegMix+Tail55', start: 11343, end: 16210, val: '-4,867 H', delta: '-21.6%', type: 'cut' },
-      { label: '支柱三\nPuro-Next 提质', start: 10600, end: 11343, val: '-743 H', delta: '-3.3%', type: 'cut' },
-      { label: 'Tier 2 最终\nPuro-Next FP8', start: 0, end: 10600, val: '~10,600 H', delta: '-52.9%', type: 'final' },
+      { label: '官方基线\nDense FP8', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
+      { label: '支柱一\n单核 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
+      { label: '支柱二 (P1)\nRegMix 配比', start: 14850, end: 16210, val: '-1,360 H', delta: '-6.0%', type: 'cut' },
+      { label: '支柱二 (P2)\nTail-55% 截断', start: 11343, end: 14850, val: '-3,507 H', delta: '-15.6%', type: 'cut' },
+      { label: '支柱三\nPuro-Next', start: 10600, end: 11343, val: '-743 H', delta: '-3.3%', type: 'cut-new' },
+      { label: 'Blackwell\nNVFP4 80/20', start: 10600, end: 10600, val: 'Tier 3 启用', delta: '', type: 'inactive' },
+      { label: 'Tier 2 总卡时\nPuro-Next', start: 0, end: 10600, val: '~10,600 H', delta: '-52.9%', type: 'final' },
     ]
   },
   tier3: {
-    caption: '<strong>Tier 3 Blackwell 极限（-61.8%）：</strong> 叠加已获 <code>0.00 pp</code> 零掉点配对门控的 <strong>Hybrid 80% NVFP4 → 20% FP8</strong>（5090 Day-1 跑 500 步实测放行），冲击 <code>~8,600 H</code>。',
+    caption: '<strong>Tier 3 Blackwell NVFP4（-61.8%）：</strong> 完整保留前五列（Tier 1 + Tier 2 全部优化），再启用第 6 列 <strong>Hybrid 80% NVFP4 → 20% FP8</strong>（配对门控 0.00 pp），预估降至 <code>~8,600 H</code>。',
     steps: [
-      { label: '官方 Puro-2B\nDense 基线', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
-      { label: '支柱一\n单核融合 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
-      { label: '支柱二\nRegMix+Tail55', start: 11343, end: 16210, val: '-4,867 H', delta: '-21.6%', type: 'cut' },
-      { label: '支柱三 + NVFP4\nHybrid 80/20', start: 8600, end: 11343, val: '-2,743 H', delta: '-12.2%', type: 'cut' },
-      { label: 'Tier 3 最终\nBlackwell 极限', start: 0, end: 8600, val: '~8,600 H', delta: '-61.8%', type: 'final' },
+      { label: '官方基线\nDense FP8', start: 0, end: 22514, val: '22,514 H', delta: '100.0%', type: 'base' },
+      { label: '支柱一\n单核 MoE', start: 16210, end: 22514, val: '-6,304 H', delta: '-28.0%', type: 'cut' },
+      { label: '支柱二 (P1)\nRegMix 配比', start: 14850, end: 16210, val: '-1,360 H', delta: '-6.0%', type: 'cut' },
+      { label: '支柱二 (P2)\nTail-55% 截断', start: 11343, end: 14850, val: '-3,507 H', delta: '-15.6%', type: 'cut' },
+      { label: '支柱三\nPuro-Next', start: 10600, end: 11343, val: '-743 H', delta: '-3.3%', type: 'cut' },
+      { label: 'Blackwell\nNVFP4 80/20', start: 8600, end: 10600, val: '-2,000 H', delta: '-8.9%', type: 'cut-new' },
+      { label: 'Tier 3 总卡时\nBlackwell', start: 0, end: 8600, val: '~8,600 H', delta: '-61.8%', type: 'final' },
     ]
   }
 };
@@ -1402,7 +1410,7 @@ function drawWaterfall(tierKey) {
   const data = WF_DATA[tierKey];
   document.getElementById('wfCaption').innerHTML = data.caption;
 
-  const padL = 68, padR = 30, padT = 32, padB = 58;
+  const padL = 62, padR = 24, padT = 32, padB = 58;
   const W = 980, H = 315;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const maxV = 25000;
@@ -1414,24 +1422,23 @@ function drawWaterfall(tierKey) {
     svg.appendChild(el('line', { x1: padL, y1: y, x2: W - padR, y2: y, stroke: tick === 0 ? '#18181B' : '#EFECE4', 'stroke-width': tick === 0 ? 1.2 : 1 }));
     svg.appendChild(el('text', { x: padL - 10, y: y + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#6B6860', class: 'svg-mono' }, tick === 0 ? '0' : (tick / 1000) + 'k'));
   });
-  svg.appendChild(el('text', { x: 18, y: padT - 10, 'font-size': 11, fill: '#6B6860', class: 'svg-mono' }, 'RTX 5090 GPU-Hours'));
+  svg.appendChild(el('text', { x: 16, y: padT - 10, 'font-size': 11, fill: '#6B6860', class: 'svg-mono' }, 'RTX 5090 GPU-Hours'));
 
   // Target red line (-30% = 15,760 H)
   const yTarget = yOf(15760);
   svg.appendChild(el('line', { x1: padL, y1: yTarget, x2: W - padR, y2: yTarget, stroke: '#B91C1C', 'stroke-width': 1.4, 'stroke-dasharray': '6,4' }));
-  svg.appendChild(el('rect', { x: W - padR - 208, y: yTarget - 20, width: 204, height: 18, rx: 2, fill: '#FEF2F2' }));
-  svg.appendChild(el('text', { x: W - padR - 106, y: yTarget - 7, 'text-anchor': 'middle', 'font-size': 11, fill: '#B91C1C', 'font-weight': 600, class: 'svg-mono' }, '课程要求红线: 15,760 H (-30%)'));
+  svg.appendChild(el('rect', { x: W - padR - 186, y: yTarget - 20, width: 182, height: 18, rx: 2, fill: '#FEF2F2' }));
+  svg.appendChild(el('text', { x: W - padR - 95, y: yTarget - 7, 'text-anchor': 'middle', 'font-size': 10.8, fill: '#B91C1C', 'font-weight': 600, class: 'svg-mono' }, '目标预算线: 15,760 H (-30%)'));
 
   const n = data.steps.length;
   const colW = plotW / n;
-  const barW = Math.min(118, colW * 0.58);
+  const barW = Math.min(88, colW * 0.64);
 
   data.steps.forEach((s, i) => {
     const cx = padL + colW * (i + 0.5);
     const x = cx - barW / 2;
     const yTop = yOf(s.end);
     const yBot = yOf(s.start);
-    const h = Math.max(4, yBot - yTop);
 
     // Connector dashed line from previous step
     if (i > 0) {
@@ -1441,21 +1448,31 @@ function drawWaterfall(tierKey) {
       svg.appendChild(el('line', { x1: prevRight, y1: connY, x2: x, y2: connY, stroke: '#C9C1B0', 'stroke-width': 1, 'stroke-dasharray': '3,3' }));
     }
 
-    const fill = s.type === 'base' ? '#64748B' : (s.type === 'cut' ? '#3B82F6' : '#1E3A8A');
-    const opacity = s.type === 'cut' ? '0.86' : '0.95';
-    svg.appendChild(el('rect', { x, y: yTop, width: barW, height: h, rx: 2, fill, opacity }));
-
-    // Value above bar
-    svg.appendChild(el('text', { x: cx, y: yTop - 9, 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill, class: 'svg-mono' }, s.val));
-    // Delta inside or just below
-    if (h >= 24) {
-      svg.appendChild(el('text', { x: cx, y: yTop + h / 2 + 4, 'text-anchor': 'middle', 'font-size': 11, fill: '#FFFFFF', 'font-weight': 600, class: 'svg-mono' }, s.delta));
+    if (s.type === 'inactive') {
+      // Flat dashed placeholder slot so users see exact fixed column alignment
+      svg.appendChild(el('rect', { x, y: yTop - 7, width: barW, height: 14, rx: 2, fill: '#F8F7F4', stroke: '#CBD5E1', 'stroke-width': 1.1, 'stroke-dasharray': '3,2' }));
+      svg.appendChild(el('text', { x: cx, y: yTop + 3, 'text-anchor': 'middle', 'font-size': 9.2, fill: '#94A3B8', class: 'svg-mono' }, s.val));
+    } else {
+      const h = Math.max(6, yBot - yTop);
+      const fill = s.type === 'base' ? '#64748B' : (s.type === 'final' ? '#1E3A8A' : (s.type === 'cut-new' ? '#1D4ED8' : '#3B82F6'));
+      const opacity = (s.type === 'cut' || s.type === 'cut-new') ? '0.90' : '0.96';
+      svg.appendChild(el('rect', { x, y: yTop, width: barW, height: h, rx: 2, fill, opacity }));
+      if (s.type === 'cut-new') {
+        svg.appendChild(el('rect', { x: x - 2, y: yTop - 2, width: barW + 4, height: h + 4, rx: 3, fill: 'none', stroke: '#1D4ED8', 'stroke-width': 1.2, opacity: 0.45 }));
+      }
+      // Value above bar
+      svg.appendChild(el('text', { x: cx, y: yTop - 9, 'text-anchor': 'middle', 'font-size': 11.5, 'font-weight': 700, fill, class: 'svg-mono' }, s.val));
+      // Delta inside bar if tall enough
+      if (h >= 22) {
+        svg.appendChild(el('text', { x: cx, y: yTop + h / 2 + 4, 'text-anchor': 'middle', 'font-size': 10.2, fill: '#FFFFFF', 'font-weight': 600, class: 'svg-mono' }, s.delta));
+      }
     }
 
     // Multiline x-label
     const lines = s.label.split('\n');
+    const isDim = s.type === 'inactive';
     lines.forEach((ln, li) => {
-      svg.appendChild(el('text', { x: cx, y: H - padB + 20 + li * 16, 'text-anchor': 'middle', 'font-size': 12, fill: li === 0 ? '#18181B' : '#6B6860', 'font-weight': li === 0 ? 600 : 400, class: 'svg-label' }, ln));
+      svg.appendChild(el('text', { x: cx, y: H - padB + 20 + li * 15, 'text-anchor': 'middle', 'font-size': 11.2, fill: isDim ? '#A8A29E' : (li === 0 ? '#18181B' : '#6B6860'), 'font-weight': (!isDim && li === 0) ? 600 : 400, class: 'svg-label' }, ln));
     });
   });
 }
@@ -1480,40 +1497,40 @@ const ARCH_COMPONENTS = {
     href: '#systems', linkText: '查看 32 GB Stage 0 显存分配 →'
   },
   attn: {
-    badge: '保持原版（已实测剪枝）', badgeCls: 'keep',
+    badge: '保持原版（已移除 SWA）', badgeCls: 'keep',
     title: 'Attention 子层（×28 层 · 保持全注意力）',
     meta: '原版占全网 30.03% FLOPs（其中 SDPA 仅 12.01%）',
     orig: '28 层全部采用 4,096 全长度因果注意力，GQA 16:8（kv_dim = 128），Blockwise FP8。',
-    after: '保持原版不动！我们曾试过 3:1 SWA-1024 + GQA 16:4：小模型 0.17B/0.6B 无损，但真 2B 相对全注意 4-in-1 吐回 -0.44 pp 且仅快 ~1%，果断剪枝。',
-    why: '<strong>科学取舍：</strong> PP=4 下全注意 4-in-1 已稳压在 29.82 GB < 32 GB，没必要为 1% 速度牺牲 0.44 pp 精度——把刀口严格收束到 MLP！',
-    href: '#pillar1', linkText: '进入支柱一：只动 MLP 如何反超 +0.56 pp →'
+    after: '保持原版不变。此前测试过 3:1 SWA-1024 + GQA 16:4：小模型 0.17B/0.6B 无掉点，但真 2B 相对全注意 4-in-1 下降 -0.44 pp 且仅快约 1%，因此移除。',
+    why: '<strong>取舍原因：</strong> PP=4 下全注意 4-in-1 已可控制在 29.82 GB < 32 GB 内，无需为 ~1% 速度牺牲 0.44 pp 精度，仅保留 MLP 侧改动。',
+    href: '#pillar1', linkText: '进入支柱一：仅改 MLP 的真 2B 实测结果 →'
   },
   mlp: {
-    badge: '支柱一 · 核心主刀区', badgeCls: 'core',
-    title: 'FFN / MLP 子层（×28 层 · 最大算力黑洞）',
-    meta: '原版独占 54.05% FLOPs · 占非嵌入参数 68% · 省 ~-28% 总算力',
-    orig: '稠密 SwiGLU MLP（2048 → 6144 → 2048），每 token 必须 100% 全量读写计算整块矩阵。',
+    badge: '支柱一 · 核心改动', badgeCls: 'core',
+    title: 'FFN / MLP 子层（×28 层 · 主要计算开销）',
+    meta: '原版占 54.05% FLOPs · 占非嵌入参数 68% · 省 ~-28% 总算力',
+    orig: '稠密 SwiGLU MLP（2048 → 6144 → 2048），每 token 需对全部 6,144 宽矩阵做全量读写计算。',
     after: '替换为单核 FastGroupedMoE（16×768 选 k=3 或 Shared+k2，仅激活 37.5%），配 MuonH 3D 球面锁与 scale=2.5。',
-    why: '<strong>为何主刀这里？</strong> 1.4T 数据属重度过训（700 TPP）极缺容量；稀疏 MoE 令容量翻倍（3.1B）、单步提速 -10% ~ -16%。',
-    href: '#pillar1', linkText: '↓ 深入支柱一：放大看 MLP 与 MuonH 修复'
+    why: '<strong>为何优先改 MLP？</strong> 1.4T 数据属高过训区间（700 TPP），模型容量受限；稀疏 MoE 将总容量翻倍至 3.1B，同时单步提速 -10% ~ -16%。',
+    href: '#pillar1', linkText: '查看 MLP 内部结构与 MuonH 修复 →'
   },
   lm: {
-    badge: '刻意锁定 BF16（排雷教训）', badgeCls: 'keep',
+    badge: '保持 BF16（避免发散）', badgeCls: 'keep',
     title: 'Untied LM Head（152k 输出词表头）',
     meta: '参数 311M · 占全网 15.92% FLOPs · PP Stage 3 末端',
     orig: '2,048 → 151,936 线性投影（与 Embedding 独立），原生采用 BF16 计算 logits 与交叉熵。',
-    after: '刻意锁定 BF16 不量化！实测 TE E4M3 FP8 LM Head 在真 2B 过 1,250 步后必发散，大掉 -1.39 pp。',
-    why: '<strong>为何绝不省这 4%？</strong> 后期 152k 词表 logit 高度尖锐，FP8 尾数精度不足触发梯度飙升 5×（0.35 → 4.09），复现 DeepSeek-V3 结论。',
-    href: '#diagnostics', linkText: '查看 FP8 LM Head 因果排雷曲线 →'
+    after: '保持 BF16 不量化。实测 TE E4M3 FP8 LM Head 在真 2B 超过 1,250 步后会发散，均分下降 -1.39 pp。',
+    why: '<strong>为何不量化这 4%？</strong> 后期 152k 词表 logit 分布尖锐，FP8 尾数精度不足会触发梯度范数上升 5×（0.35 → 4.09），与 DeepSeek-V3 结论一致。',
+    href: '#diagnostics', linkText: '查看 FP8 LM Head 梯度发散曲线 →'
   },
   pp: {
     badge: '5090 多机系统重平衡', badgeCls: 'trim',
     title: '28 层流水线切分（PP=4 · 32 GB 5090）',
-    meta: '守住 32 GB 红线 · 平衡 BF16 LM Head · 96 卡单卡通信减半',
-    orig: '官方 Phase-2 用 9|9|9|1（Stage 3 只放 1 层是因为 152k BF16 LM Head 耗时顶 4~8 层 FP8），Dense 贴边 30.5 GB。',
-    after: '重平衡为 7|8|8|5（满血 4-in-1 降至 29.8 GB alloc，96 卡 DP=24 仅 ~26 GB），避开 7|7|7|7 暴慢 +28.6%，单卡 PCIe 同步量仅为 PP=2 一半。',
-    why: '<strong>为何不选 PP=2？</strong> 96 卡上 PP=2 只省 2.7% 气泡，却令单卡 PCIe 流量翻倍（6.05 vs 2.96 GB）且 14 层极难放满血 3.1B。',
-    href: '#systems', linkText: '↓ 查看 96 卡拓扑通信账与 32 GB 实测'
+    meta: '满足 32 GB 限制 · 平衡 BF16 LM Head · 96 卡单卡通信减半',
+    orig: '官方 Phase-2 用 9|9|9|1（Stage 3 只放 1 层是因为 152k BF16 LM Head 耗时约相当于 4~8 层 FP8），Dense 贴近 30.5 GB。',
+    after: '重平衡为 7|8|8|5（全注意 4-in-1 降至 29.8 GB alloc，96 卡 DP=24 约 ~26 GB），避免 7|7|7|7 慢 +28.6%，单卡 PCIe 同步量为 PP=2 一半。',
+    why: '<strong>为何选 PP=4 而非 PP=2？</strong> 96 卡下 PP=2 仅省 2.7% 气泡，却使单卡 PCIe 流量翻倍（6.05 vs 2.96 GB），且单卡 14 层难以容纳完整 3.1B 模型。',
+    href: '#systems', linkText: '查看 96 卡拓扑通信分解与 32 GB 实测 →'
   },
   data: {
     badge: '支柱二 + 三 · 数据课程与训练头', badgeCls: 'core',
@@ -1711,13 +1728,13 @@ function drawArchBlueprint(mode) {
       : [
           { y: 256, size: 12.8, w: 700, fill: '#18181B', text: 'RMSNorm + Dense SwiGLU MLP' },
           { y: 275, size: 10.5, fill: '#3F3F46', mono: true, text: '2048 → 6144 → 2048 · 100% 全量激活' },
-          { y: 294, size: 10, fill: '#B91C1C', w: 600, text: '全网最大算力黑洞：独占 54.05% FLOPs' }
+          { y: 294, size: 10, fill: '#B91C1C', w: 600, text: '主要计算开销：占全网 54.05% FLOPs' }
         ],
     isDiff
       ? {
           h: 44, bg: '#1D4ED8', border: '#1D4ED8',
           texts: [
-            { dy: 17, size: 10.8, w: 700, fill: '#FFFFFF', text: '支柱一 · 核心主刀' },
+            { dy: 17, size: 10.8, w: 700, fill: '#FFFFFF', text: '支柱一 · 核心改动' },
             { dy: 32, size: 9.5, w: 600, fill: '#DBEAFE', mono: true, text: '省 -33.8% MLP FLOPs' }
           ]
         }
@@ -1804,7 +1821,7 @@ function drawLayerStrip(mode) {
 
   const legEl = document.getElementById('layerStripLegend');
   legEl.innerHTML = isDiff
-    ? '<span><i class="legend-dot" style="background:#1D4ED8"></i>全注意 + FastGroupedMoE (28层满血)</span> &nbsp; ' +
+    ? '<span><i class="legend-dot" style="background:#1D4ED8"></i>全注意 + FastGroupedMoE (28层全注意)</span> &nbsp; ' +
       '<span><i class="legend-dot" style="background:#1E3A8A;border-radius:50%"></i>L2/14 选配 Engram</span>'
     : '<span><i class="legend-dot" style="background:#64748B"></i>原版全注意 + Dense MLP (28层)</span>';
 
@@ -2087,10 +2104,10 @@ document.querySelectorAll('#moeToggle button').forEach(btn => {
 (function drawRegmix() {
   const svg = document.getElementById('figRegmix');
   const rows = [
-    { name: 'Nemotron 网页与合成（高噪冗余）', off: 49.2, reg: 24.9, note: '大幅瘦身 -24.3 pp', color: '#475569' },
-    { name: 'Code + Nemotron Math-4plus（核心推理）', off: 10.0, reg: 30.9, note: '权重暴增 3.1×（epoch ≤ 2.44×）', color: '#1D4ED8' },
-    { name: '中文 / 百科 / 书籍与其他高质量语料', off: 38.1, reg: 43.2, note: '稳步增厚知识底座', color: '#3B82F6' },
-    { name: 'ArXiv 论文（零样本评测占比极低）', off: 2.7, reg: 1.0, note: '精准降权（epoch 0.31×）', color: '#94A3B8' }
+    { name: 'Nemotron 网页与合成（高噪冗余）', off: 49.2, reg: 24.9, note: '下调 -24.3 pp', color: '#475569' },
+    { name: 'Code + Nemotron Math-4plus（核心推理）', off: 10.0, reg: 30.9, note: '上调至 3.1×（epoch ≤ 2.44×）', color: '#1D4ED8' },
+    { name: '中文 / 百科 / 书籍与其他高质量语料', off: 38.1, reg: 43.2, note: '小幅上调 +5.1 pp', color: '#3B82F6' },
+    { name: 'ArXiv 论文（零样本评测占比极低）', off: 2.7, reg: 1.0, note: '下调至 1.0%（epoch 0.31×）', color: '#94A3B8' }
   ];
   const labelW = 285, barMax = 420, startX = 295;
   svg.appendChild(el('text', { x: startX, y: 20, 'font-size': 11, fill: '#6B6860', class: 'svg-mono' }, '灰条 = 官方原配 Phase 1  |  彩条 = RegMix-Puro15 最优配比'));
@@ -2115,19 +2132,19 @@ document.querySelectorAll('#moeToggle button').forEach(btn => {
 const CURR_INFO = {
   dense100: {
     startD: 0, endD: 10, uniform: false, score: 35.28, rk11: 42.65, mc4: 14.99, p2Pct: 100,
-    caption: '<strong>官方两阶段 Dense 100%（35.28%）：</strong> 完整跑完 D1→D10 全部 960B Phase-2 数据，烧掉 16,505 GPU 小时（占全流程 73.3%）。'
+    caption: '<strong>官方两阶段 Dense 100%（35.28%）：</strong> 完整训练 0%→100% 全部 960B Phase-2 数据，消耗 16,505 GPU 小时（占全流程 73.3%）。'
   },
   unif65: {
     startD: 0, endD: 10, uniform: true, score: 35.57, rk11: 43.17, mc4: 14.69, p2Pct: 65,
-    caption: '<strong>MoE 均匀抽稀 65%（35.57%，+0.29 pp）：</strong> 覆盖 D1→D10 全段但按 65% 抽稀，省掉 35% Phase-2 算力就已反超 100% Dense（MBPP 26.85%）。'
+    caption: '<strong>MoE 均匀抽稀 65%（35.57%，+0.29 pp）：</strong> 覆盖 0%→100% 全段但按 65% 抽样，节省 35% Phase-2 算力后已高于 100% Dense（MBPP 26.85%）。'
   },
   tail55: {
     startD: 4.5, endD: 10, uniform: false, score: 35.64, rk11: 43.62, mc4: 13.70, p2Pct: 55,
-    caption: '<strong>最优策略 · MoE 尾部截断 55%（35.64%，+0.36 pp vs 100% Dense）：</strong> 直接丢弃低质前 45%（D1–D4.5），把 55% 算力全部砸在高质后半段（D4.5–D10），<strong>少 45% Phase-2 算力却拿全场最高分。</strong>'
+    caption: '<strong>最优策略 · MoE 尾部截断 55%（35.64%，+0.36 pp vs 100% Dense）：</strong> 跳过前 45% 低密度数据，将 55% 算力集中在后半段（45%–100%），<strong>节省 45% Phase-2 算力同时取得最高均分。</strong>'
   },
   tail45: {
     startD: 5.5, endD: 10, uniform: false, score: 35.43, rk11: 43.64, mc4: 12.86, p2Pct: 45,
-    caption: '<strong>MoE 尾部截断 45%（35.43%，+0.15 pp）：</strong> 仍击败 100% Dense 且 RK-11（43.64%）全场第一，但代码/数学开始轻微回落，精准锚定 <strong>55% 为帕累托最优拐点</strong>。'
+    caption: '<strong>MoE 尾部截断 45%（35.43%，+0.15 pp）：</strong> 仍高于 100% Dense 且 RK-11（43.64%）最高，但代码/数学分数开始回落，表明 <strong>55% 为较优截断点</strong>。'
   }
 };
 
@@ -2151,7 +2168,7 @@ function drawCurriculum(key) {
   const bw = stepW - 6;
 
   svg.appendChild(el('text', { x: lx, y: 20, 'font-size': 12.2, 'font-weight': 700, fill: '#18181B', class: 'svg-label' },
-    '① 960B 数据已按质量从低到高排成 10 册（柱高 = 数学占比 20%→28%）'));
+    '① 连续 960B 队列十等分统计（柱高 = 数学占比 20%→28%）'));
 
   // Subtle horizontal baseline
   svg.appendChild(el('line', { x1: lx - 4, y1: ly + lh, x2: lx + lw, y2: ly + lh, stroke: '#D6D1C4', 'stroke-width': 1 }));
@@ -2187,7 +2204,7 @@ function drawCurriculum(key) {
 
     const isTrainedMostly = cur.uniform || (i + 0.5 >= cur.startD);
     svg.appendChild(el('text', { x: x + bw / 2, y: y - 5, 'text-anchor': 'middle', 'font-size': 9.6, fill: isTrainedMostly ? '#18181B' : '#9E998E', 'font-weight': isTrainedMostly ? 600 : 400, class: 'svg-mono' }, m.toFixed(0) + '%'));
-    svg.appendChild(el('text', { x: x + bw / 2, y: ly + lh + 15, 'text-anchor': 'middle', 'font-size': 10, fill: isTrainedMostly ? '#18181B' : '#9E998E', 'font-weight': isTrainedMostly ? 600 : 400, class: 'svg-label' }, '第' + (i + 1) + '册'));
+    svg.appendChild(el('text', { x: x + bw / 2, y: ly + lh + 15, 'text-anchor': 'middle', 'font-size': 9.2, fill: isTrainedMostly ? '#18181B' : '#9E998E', 'font-weight': isTrainedMostly ? 600 : 400, class: 'svg-mono' }, `${i * 10}-${(i + 1) * 10}%`));
   });
 
   // Top status callouts & exact scissor cut line for Tail-Kept modes
@@ -2202,33 +2219,33 @@ function drawCurriculum(key) {
     const skipPct = Math.round(cur.startD * 10);
     const leftMid = (lx + cutX) / 2;
     svg.appendChild(el('rect', { x: leftMid - 72, y: 31, width: 144, height: 19, rx: 3, fill: '#F1EFE9', stroke: '#D6D1C4' }));
-    svg.appendChild(el('text', { x: leftMid, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 600, fill: '#6B6860', class: 'svg-label' }, `直接跳过前 ${skipPct}%（低质）`));
+    svg.appendChild(el('text', { x: leftMid, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 600, fill: '#6B6860', class: 'svg-label' }, `跳过前 ${skipPct}%（低密度）`));
 
     // Right kept badge
     const rightMid = (cutX + lx + lw - 6) / 2;
     svg.appendChild(el('rect', { x: rightMid - 82, y: 31, width: 164, height: 19, rx: 3, fill: '#EFF6FF', stroke: '#93C5FD' }));
-    svg.appendChild(el('text', { x: rightMid, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 700, fill: '#1D4ED8', class: 'svg-label' }, `全部精训后 ${cur.p2Pct}%（精品）`));
+    svg.appendChild(el('text', { x: rightMid, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 700, fill: '#1D4ED8', class: 'svg-label' }, `仅训练后 ${cur.p2Pct}%（高密度）`));
   } else if (cur.uniform) {
     svg.appendChild(el('rect', { x: lx + 92, y: 31, width: 304, height: 19, rx: 3, fill: '#EFF6FF', stroke: '#93C5FD' }));
-    svg.appendChild(el('text', { x: lx + 244, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 600, fill: '#1D4ED8', class: 'svg-label' }, '10 册全覆盖 · 每册均匀抽取 65% 训练（斜线 35% 丢弃）'));
+    svg.appendChild(el('text', { x: lx + 244, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 600, fill: '#1D4ED8', class: 'svg-label' }, '0–100% 全段覆盖 · 每段均匀抽取 65%（斜线 35% 跳过）'));
   } else {
     svg.appendChild(el('rect', { x: lx + 102, y: 31, width: 284, height: 19, rx: 3, fill: '#F1F5F9', stroke: '#CBD5E1' }));
-    svg.appendChild(el('text', { x: lx + 244, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 600, fill: '#475569', class: 'svg-label' }, '官方做法：从第 1 册到第 10 册 100% 全部训完'));
+    svg.appendChild(el('text', { x: lx + 244, y: 44, 'text-anchor': 'middle', 'font-size': 10.2, 'font-weight': 600, fill: '#475569', class: 'svg-label' }, '官方基线：从 0% 到 100% 完整训练全部 960B'));
   }
 
   // Clear x-axis progression arrow underneath
   const axY = ly + lh + 34;
   svg.appendChild(el('line', { x1: lx, y1: axY, x2: lx + lw - 12, y2: axY, stroke: '#9E998E', 'stroke-width': 1.2 }));
   svg.appendChild(el('polygon', { points: `${lx + lw - 12},${axY - 3.5} ${lx + lw - 4},${axY} ${lx + lw - 12},${axY + 3.5}`, fill: '#9E998E' }));
-  svg.appendChild(el('text', { x: lx, y: axY + 14, 'font-size': 10, fill: '#6B6860', class: 'svg-label' }, '0B（前期较水）'));
-  svg.appendChild(el('text', { x: lx + lw / 2 - 4, y: axY + 14, 'text-anchor': 'middle', 'font-size': 10, fill: '#6B6860', class: 'svg-label' }, '官方 Phase-2 训练先后顺序 →'));
-  svg.appendChild(el('text', { x: lx + lw - 4, y: axY + 14, 'text-anchor': 'end', 'font-size': 10, 'font-weight': 600, fill: '#1D4ED8', class: 'svg-label' }, '960B（后期最精品）'));
+  svg.appendChild(el('text', { x: lx, y: axY + 14, 'font-size': 10, fill: '#6B6860', class: 'svg-label' }, '0B（低密度起点）'));
+  svg.appendChild(el('text', { x: lx + lw / 2 - 4, y: axY + 14, 'text-anchor': 'middle', 'font-size': 10, fill: '#6B6860', class: 'svg-label' }, '连续队列按质量递增顺序（单阶段） →'));
+  svg.appendChild(el('text', { x: lx + lw - 4, y: axY + 14, 'text-anchor': 'end', 'font-size': 10, 'font-weight': 600, fill: '#1D4ED8', class: 'svg-label' }, '960B（高密度终点）'));
 
   // ================= RIGHT PANEL: 2D Pareto Plane (Phase-2 Cost vs True-2B Score) =================
   const rx = 568;
   svg.appendChild(el('line', { x1: 546, y1: 16, x2: 546, y2: 282, stroke: '#E4E1D8', 'stroke-width': 1, 'stroke-dasharray': '3,3' }));
   svg.appendChild(el('text', { x: rx, y: 20, 'font-size': 12.2, 'font-weight': 700, fill: '#18181B', class: 'svg-label' },
-    '② 真 2B 实测：算力 vs 得分（左上角 = 又省卡又高分！）'));
+    '② 真 2B 实测：算力开销 vs 15 基准均分（左上更优）'));
 
   const px0 = 618, px1 = 954, py0 = 42, py1 = 232;
   const xMin = 38, xMax = 108, yMin = 35.14, yMax = 35.76;
@@ -2240,7 +2257,7 @@ function drawCurriculum(key) {
   // Shaded Top-Left Pareto Winning Zone (less compute than 100% AND higher score than 35.28%)
   svg.appendChild(el('rect', { x: px0, y: py0, width: denseX - px0, height: denseY - py0, fill: '#EFF6FF' }));
   svg.appendChild(el('text', { x: px0 + 8, y: py0 + 16, 'font-size': 10.2, 'font-weight': 700, fill: '#1D4ED8', class: 'svg-label' },
-    '↖ 算力更少 + 分数更高（帕累托完胜区）'));
+    '↖ 更省算力且更高分（帕累托占优区）'));
 
   // Axes & grid
   svg.appendChild(el('line', { x1: px0, y1: py0, x2: px0, y2: py1, stroke: '#9E998E', 'stroke-width': 1.2 }));
@@ -2443,7 +2460,7 @@ document.querySelectorAll('#mtpToggle button').forEach(btn => {
     { k: '整机分层出网总量', v: '12.36 GB / 机（与 PP=2 相同）', c: '#475569' },
     { k: '单卡 PCIe 同步量', v: '2.96 GB / 卡（轻一半）', c: '#1D4ED8', bold: true, bg: '#EFF6FF' },
     { k: '重叠微批 / 气泡率', v: '32 microbatches · 气泡 8.6%', c: '#18181B', bold: true },
-    { k: '32 GB 满血全注意', v: '~26 GB（稳放，余量 6 GB）', c: '#1D4ED8', bold: true, bg: '#EFF6FF' }
+    { k: '32 GB 全注意显存', v: '~26 GB（可容纳，余量 6 GB）', c: '#1D4ED8', bold: true, bg: '#EFF6FF' }
   ]);
 
   // ===== RIGHT HALF: PP=2, DP=48 (Comparison) =====
@@ -2482,7 +2499,7 @@ document.querySelectorAll('#mtpToggle button').forEach(btn => {
     { k: '整机分层出网总量', v: '12.36 GB / 机（分层归约相同）', c: '#475569' },
     { k: '单卡 PCIe 同步量', v: '6.05 GB / 卡（2.04× 翻倍！）', c: '#B91C1C', bold: true, bg: '#FEF2F2' },
     { k: '重叠微批 / 气泡率', v: '16 microbatches · 气泡 5.9% (-2.7%)', c: '#475569' },
-    { k: '32 GB 满血全注意', v: '逼近/顶穿 32 GB（迫使砍 SWA）', c: '#B91C1C', bold: true, bg: '#FEF2F2' }
+    { k: '32 GB 全注意显存', v: '接近/超出 32 GB 上限', c: '#B91C1C', bold: true, bg: '#FEF2F2' }
   ]);
 })();
 
@@ -2506,7 +2523,7 @@ function drawSystems(topo) {
         { lbl: 'Dense PP=4 (基线)', ms: 2038, rel: '基线', c: '#64748B' },
         { lbl: 'k=2 5-in-1 PP=2', ms: 1942, rel: '-4.7%', c: '#3B82F6' },
         { lbl: 'k=3 5-in-1 PP=4', ms: 2145, rel: '+5.2%', c: '#475569' },
-        { lbl: 'k=3 5-in-1 PP=2', ms: 2026, rel: '-0.6% (假象)', c: '#B91C1C' }
+        { lbl: 'k=3 5-in-1 PP=2', ms: 2026, rel: '-0.6% (单机)', c: '#B91C1C' }
       ];
 
   bars.forEach((b, i) => {
